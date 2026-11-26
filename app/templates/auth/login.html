@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import flashes %}
+{% block title %}Login{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block header %}{% endblock %}
+
+{% block body %}
+    <div class="auth-container">
+
+        <div class="auth-brand">
+            <div class="brand-icon">SPA</div>
+            <p class="brand-subtitle">ACADEMIC MANAGEMENT SYSTEM</p>
+        </div>
+
+        <h1>Welcome Back!</h1>
+
+        <p class="auth-description">
+            Sign in to access your academic dashboard and performance records.
+        </p>
+
+        {{ flashes() }}
+
+        <form method="POST" action="{{ url_for('auth.login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <label for="email">Email Address</label>
+            <input type="email" id="email" name="email"
+                   placeholder="Enter your registered email"
+                   autocomplete="email" maxlength="100" required autofocus>
+
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password"
+                   placeholder="Enter your password"
+                   autocomplete="current-password" required>
+
+            <button type="submit" class="auth-submit">Sign In to Portal</button>
+        </form>
+
+        <div class="auth-divider"></div>
+
+        <p class="auth-bottom">
+            New student?
+            <a href="{{ url_for('auth.register') }}">Create an account</a>
+        </p>
+
+        <p class="auth-footnote">
+            Secure access for students, teachers, and administrators.
+        </p>
+    </div>
+{% endblock %}

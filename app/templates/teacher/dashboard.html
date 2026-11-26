@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Teacher Dashboard{% endblock %}
+{% block header_subtitle %}Teacher Dashboard{% endblock %}
+{% block footer_subtitle %}Teacher Academic Workspace{% endblock %}
+
+{% block content %}
+        <section class="welcome-section">
+            <h1>Welcome, {{ user.name }}!</h1>
+            <p>Manage course information and review student performance.</p>
+        </section>
+
+        <section class="information-card">
+            <h2>Teacher Information</h2>
+            <div class="information-grid">
+                <p><strong>Name:</strong> {{ user.name }}</p>
+                <p><strong>Employee ID:</strong> {{ teacher.employee_id }}</p>
+                <p><strong>Email:</strong> {{ user.email }}</p>
+                <p><strong>Department:</strong> {{ teacher.department }}</p>
+                <p><strong>Designation:</strong> {{ teacher.designation }}</p>
+            </div>
+        </section>
+
+        <section class="statistics-grid">
+            <div class="stat-card">
+                <p>Available Courses</p>
+                <h2>{{ courses|length }}</h2>
+            </div>
+            <div class="stat-card">
+                <p>Students Evaluated</p>
+                <h2>{{ records|length }}</h2>
+            </div>
+            <div class="stat-card">
+                <p>Class Average</p>
+                <h2>{% if average is not none %}{{ average }}%{% else %}--{% endif %}</h2>
+            </div>
+        </section>
+
+        <section class="content-card">
+            <h2>Course Performance Overview</h2>
+            <p class="section-description">
+                Select a course to view the marks and performance
+                of students enrolled in the system.
+            </p>
+
+            <form method="GET" action="{{ url_for('teacher.dashboard') }}" class="course-selector">
+                <label for="course_id">Select Course</label>
+                <select name="course_id" id="course_id" required>
+                    <option value="">Choose a course</option>
+                    {% for course in courses %}
+                    <option value="{{ course.id }}" {% if selected_course == course.id %}selected{% endif %}>
+                        {{ course.course_code }} - {{ course.course_name }}
+                    </option>
+                    {% endfor %}
+                </select>
+                <button type="submit">View Course Results</button>
+            </form>
+        </section>
+
+        {% if selected_course %}
+        <section class="content-card">
+            <h2>Student Performance Records</h2>
+            <p class="section-description">
+                Course-wise academic results for the selected subject.
+            </p>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Roll Number</th>
+                            <th>Student Name</th>
+                            <th>Course</th>
+                            <th>Marks</th>
+                            <th>Result Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in records %}
+                        <tr>
+                            <td>{{ row.roll_no }}</td>
+                            <td>{{ row.name }}</td>
+                            <td>{{ row.course_code }}</td>
+                            <td>{{ row.marks }}/100</td>
+                            <td>
+                                {% if row.passed %}
+                                    <span class="status-badge passed">Passed</span>
+                                {% else %}
+                                    <span class="status-badge pending">Below Passing Marks</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="empty-message">
+                                No student marks are available for this course.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        {% endif %}
+
+        <section class="content-card">
+            <h2>Teacher Workspace</h2>
+            <div class="workspace-grid">
+                <div class="workspace-item">
+                    <h3>Course Monitoring</h3>
+                    <p>Review available courses and inspect recorded student performance.</p>
+                </div>
+                <div class="workspace-item">
+                    <h3>Performance Analysis</h3>
+                    <p>Examine student marks and class averages for selected courses.</p>
+                </div>
+            </div>
+        </section>
+{% endblock %}

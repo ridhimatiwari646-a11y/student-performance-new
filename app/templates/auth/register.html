@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "_macros.html" import flashes %}
+{% block title %}Student Registration{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block header %}{% endblock %}
+
+{% block body %}
+    <div class="auth-container register-container">
+
+        <div class="auth-brand">
+            <div class="brand-icon">SPA</div>
+            <p class="brand-subtitle">ACADEMIC MANAGEMENT SYSTEM</p>
+        </div>
+
+        <h1>Create Your Account</h1>
+
+        <p class="auth-description">
+            Register as a student to access your academic information,
+            marks, and performance analytics.
+        </p>
+
+        {{ flashes() }}
+
+        <form method="POST" action="{{ url_for('auth.register') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <h2 class="form-section-title">Personal Information</h2>
+
+            <label for="name">Full Name</label>
+            <input type="text" id="name" name="name" value="{{ form.name or '' }}"
+                   placeholder="Enter your full name" autocomplete="name"
+                   maxlength="100" required>
+
+            <label for="email">Email Address</label>
+            <input type="email" id="email" name="email" value="{{ form.email or '' }}"
+                   placeholder="Enter your email" autocomplete="email"
+                   maxlength="100" required>
+
+            <label for="password">Create Password</label>
+            <input type="password" id="password" name="password"
+                   placeholder="At least 8 characters, with a letter and a number"
+                   minlength="8" maxlength="128" autocomplete="new-password" required>
+
+            <h2 class="form-section-title">Academic Information</h2>
+
+            <label for="roll_no">University Roll Number</label>
+            <input type="text" id="roll_no" name="roll_no" value="{{ form.roll_no or '' }}"
+                   placeholder="Enter your roll number" maxlength="30" required>
+
+            <label for="department">Department</label>
+            <input type="text" id="department" name="department"
+                   value="{{ form.department or '' }}"
+                   placeholder="e.g. Computer Science / AIML" maxlength="50" required>
+
+            <label for="semester">Current Semester</label>
+            <select id="semester" name="semester" required>
+                <option value="">Select your semester</option>
+                {% for number in range(1, 9) %}
+                    <option value="{{ number }}" {% if form.semester == number %}selected{% endif %}>
+                        Semester {{ number }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <button type="submit" class="auth-submit">Register as Student</button>
+        </form>
+
+        <div class="auth-divider"></div>
+
+        <p class="auth-bottom">
+            Already have an account?
+            <a href="{{ url_for('auth.login') }}">Sign in</a>
+        </p>
+
+        <p class="auth-footnote">
+            Teacher and administrator accounts are created through
+            authorized administration.
+        </p>
+    </div>
+{% endblock %}
