@@ -1,0 +1,123 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Student Registration | Student Performance Analytics</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='CSS/STYLE.CSS') }}">
+</head>
+
+<body class="auth-page">
+
+    <div class="auth-container register-container">
+
+        <div class="auth-brand">
+            <div class="brand-icon">SPA</div>
+            <p class="brand-subtitle">ACADEMIC MANAGEMENT SYSTEM</p>
+        </div>
+
+        <h1>Create Your Account</h1>
+
+        <p class="auth-description">
+            Register as a student to access your academic information,
+            marks, and performance analytics.
+        </p>
+
+        {% with messages = get_flashed_messages() %}
+            {% for message in messages %}
+                <div class="flash">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        <form method="POST">
+
+            <h2 class="form-section-title">Personal Information</h2>
+
+            <label for="name">Full Name</label>
+            <input
+                type="text"
+                id="name"
+                name="name"
+                placeholder="Enter your full name"
+                autocomplete="name"
+                required
+            >
+
+            <label for="email">Email Address</label>
+            <input
+                type="email"
+                id="email"
+                name="email"
+                placeholder="Enter your email"
+                autocomplete="email"
+                required
+            >
+
+            <label for="password">Create Password</label>
+            <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Minimum 8 characters"
+                minlength="8"
+                autocomplete="new-password"
+                required
+            >
+
+            <h2 class="form-section-title">Academic Information</h2>
+
+            <label for="roll_no">University Roll Number</label>
+            <input
+                type="text"
+                id="roll_no"
+                name="roll_no"
+                placeholder="Enter your roll number"
+                required
+            >
+
+            <label for="department">Department</label>
+            <input
+                type="text"
+                id="department"
+                name="department"
+                placeholder="e.g. Computer Science / AIML"
+                required
+            >
+
+            <label for="semester">Current Semester</label>
+            <select id="semester" name="semester" required>
+                <option value="">Select your semester</option>
+                {% for number in range(1, 9) %}
+                    <option value="{{ number }}">
+                        Semester {{ number }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <button type="submit" class="auth-submit">
+                Register as Student
+            </button>
+
+        </form>
+
+        <div class="auth-divider"></div>
+
+        <p class="auth-bottom">
+            Already have an account?
+            <a href="{{ url_for('login') }}">Sign in</a>
+        </p>
+
+        <p class="auth-footnote">
+            Teacher and administrator accounts are created through
+            authorized administration.
+        </p>
+
+    </div>
+
+</body>
+</html>
