@@ -1,4 +1,4 @@
-{% from "_macros.html" import flashes %}
+{% from "_macros.html" import flashes, icon %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -10,50 +10,74 @@
 </head>
 
 <body class="{% block body_class %}{% endblock %}">
-
-{% block header %}
-    <header class="main-header">
-        <div class="header-content">
-            <a class="brand" href="{{ url_for('main.home') }}">
-                <span class="brand-mark">SPA</span>
-                <span>
-                    <span class="brand-name">{{ institution }}</span><br>
-                    <span class="brand-sub">Academic Performance Portal</span>
-                </span>
-            </a>
-
-            <div class="header-actions">
-                <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch light or dark theme">Theme</button>
-                {% if current_user.is_authenticated %}
-                <a class="icon-btn" href="{{ url_for('account.notifications') }}" aria-label="Notifications">
-                    Alerts{% if unread_count %}<span class="count-pill">{{ unread_count }}</span>{% endif %}
-                </a>
-                <span class="header-user">{{ current_user.name }} · {{ 'HOD' if current_user.is_hod else current_user.role|title }}</span>
-                <form method="POST" action="{{ url_for('auth.logout') }}" class="logout-form">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="logout-btn">Logout</button>
-                </form>
-                {% endif %}
-            </div>
-        </div>
-    </header>
-{% endblock %}
+{% include "_icons.html" %}
 
 {% block body %}
-    <div class="layout">
-        <aside class="sidebar">
-            <nav aria-label="Main">
-                {% for item in nav %}
-                <a class="nav-link {% if request.endpoint == item.endpoint %}active{% endif %}" href="{{ item.url }}">{{ item.label }}</a>
+<div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <a class="brand" href="{{ url_for('main.home') }}">
+            <span class="brand-mark">{{ icon("cap") }}</span>
+            <span class="brand-text">
+                <span class="brand-name">{{ institution }}</span>
+                <span class="brand-sub">Performance Portal</span>
+            </span>
+        </a>
+
+        <nav class="nav">
+            {% for section in nav %}
+                {% if section.title %}<div class="nav-section">{{ section.title }}</div>{% endif %}
+                {% for item in section['items'] %}
+                <a class="nav-link {% if request.endpoint == item.endpoint %}active{% endif %}" href="{{ item.url }}"
+                   {% if request.endpoint == item.endpoint %}aria-current="page"{% endif %}>
+                    {{ icon(item.icon) }}<span>{{ item.label }}</span>
+                </a>
                 {% endfor %}
-            </nav>
-        </aside>
+            {% endfor %}
+        </nav>
+
+        {% if current_user.is_authenticated %}
+        <div class="sidebar-user">
+            <span class="avatar">{{ current_user.name|initials }}</span>
+            <span class="sidebar-user-text">
+                <span class="sidebar-user-name">{{ current_user.name }}</span>
+                <span class="sidebar-user-role">{{ 'Head of Department' if current_user.is_hod else ('Exam cell' if current_user.is_admin else current_user.role|title) }}</span>
+            </span>
+            <form method="POST" action="{{ url_for('auth.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="icon-button" title="Log out" aria-label="Log out">{{ icon("logout") }}</button>
+            </form>
+        </div>
+        {% endif %}
+    </aside>
+    <div class="scrim" data-toggle-sidebar></div>
+
+    <div class="main">
+        <header class="topbar">
+            <button type="button" class="icon-button menu-button" data-toggle-sidebar aria-label="Open menu" aria-controls="sidebar">{{ icon("menu") }}</button>
+            <div class="topbar-context">
+                {% if current_term %}<span class="chip">{{ icon("clock") }} {{ current_term.name }}</span>{% endif %}
+                <span class="topbar-date">{{ current_date.strftime('%A, %d %B %Y') }}</span>
+            </div>
+            <div class="topbar-actions">
+                <button type="button" class="icon-button" data-theme-toggle title="Switch light / dark" aria-label="Switch light or dark theme">
+                    <span class="theme-icon-light">{{ icon("moon") }}</span><span class="theme-icon-dark">{{ icon("sun") }}</span>
+                </button>
+                {% if current_user.is_authenticated %}
+                <a class="icon-button bell" href="{{ url_for('account.notifications') }}" title="Notifications" aria-label="Notifications{% if unread_count %}, {{ unread_count }} unread{% endif %}">
+                    {{ icon("bell") }}{% if unread_count %}<span class="bell-count">{{ unread_count if unread_count < 100 else '99+' }}</span>{% endif %}
+                </a>
+                <a class="avatar avatar-link" href="{{ url_for('account.overview') }}" title="{{ current_user.name }}">{{ current_user.name|initials }}</a>
+                {% endif %}
+            </div>
+        </header>
+
         <main class="content">
             {{ flashes() }}
             {% block content %}{% endblock %}
-            <footer class="footer">{{ institution }} · Academic Performance Monitoring Portal</footer>
         </main>
+        <footer class="footer">{{ institution }} · Academic Performance Portal</footer>
     </div>
+</div>
 {% endblock %}
 
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>

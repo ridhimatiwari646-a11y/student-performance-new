@@ -1,53 +1,71 @@
-"""Sidebar navigation per role."""
+"""Sidebar navigation per role, grouped into sections with icons."""
 from flask import url_for
 
 
+def _item(label, endpoint, icon, **values):
+    return {"label": label, "url": url_for(endpoint, **values), "endpoint": endpoint,
+            "icon": icon}
+
+
 def nav_for(user):
-    items = []
+    sections = []
     if user.role == "student":
-        items = [
-            ("Dashboard", url_for("student.dashboard"), "student.dashboard"),
-            ("My results", url_for("student.results_page"), "student.results_page"),
-            ("Attendance", url_for("student.attendance"), "student.attendance"),
-            ("Analytics", url_for("analytics.student_view"), "analytics.student_view"),
-            ("Profile", url_for("student.profile"), "student.profile"),
+        sections = [
+            ("", [
+                _item("Dashboard", "student.dashboard", "home"),
+                _item("My results", "student.results_page", "award"),
+                _item("Attendance", "student.attendance", "calendar"),
+                _item("Analytics", "analytics.student_view", "trend"),
+            ]),
+            ("Me", [
+                _item("Profile", "student.profile", "user"),
+                _item("Announcements", "account.announcements", "megaphone"),
+                _item("Account & security", "account.overview", "shield"),
+            ]),
         ]
     elif user.role == "teacher":
-        items = [
-            ("Dashboard", url_for("teacher.dashboard"), "teacher.dashboard"),
-            ("Analytics", url_for("analytics.teacher_view"), "analytics.teacher_view"),
-            ("Re-evaluations", url_for("teacher.reevaluations"), "teacher.reevaluations"),
+        teaching = [
+            _item("Dashboard", "teacher.dashboard", "home"),
+            _item("Analytics", "analytics.teacher_view", "trend"),
+            _item("Re-evaluations", "teacher.reevaluations", "refresh"),
         ]
+        sections.append(("", teaching))
         if user.is_hod:
-            items += [
-                ("HOD: approvals", url_for("hod.dashboard"), "hod.dashboard"),
-                ("HOD: department analytics",
-                 url_for("analytics.department", department_id=user.hod_departments[0].id),
-                 "analytics.department"),
-            ]
+            dept = user.hod_departments[0]
+            sections.append(("Head of department", [
+                _item("Approvals", "hod.dashboard", "check"),
+                _item("Department analytics", "analytics.department", "chart",
+                      department_id=dept.id),
+            ]))
+        sections.append(("Me", [
+            _item("Announcements", "account.announcements", "megaphone"),
+            _item("Account & security", "account.overview", "shield"),
+        ]))
     elif user.role == "admin":
-        items = [
-            ("Dashboard", url_for("admin.dashboard"), "admin.dashboard"),
-            ("Analytics", url_for("analytics.institution"), "analytics.institution"),
-            ("Offerings & results", url_for("admin.offerings"), "admin.offerings"),
-            ("Students", url_for("admin.students"), "admin.students"),
-            ("Teachers", url_for("admin.teachers"), "admin.teachers"),
-            ("Courses", url_for("admin.courses"), "admin.courses"),
-            ("Departments", url_for("admin.departments"), "admin.departments"),
-            ("Programs", url_for("admin.programs"), "admin.programs"),
-            ("Batches", url_for("admin.batches"), "admin.batches"),
-            ("Terms", url_for("admin.terms"), "admin.terms"),
-            ("Grading scheme", url_for("admin.grading_scheme"), "admin.grading_scheme"),
-            ("Re-evaluations", url_for("admin.reevaluations"), "admin.reevaluations"),
-            ("Announcements", url_for("admin.announcements"), "admin.announcements"),
-            ("Audit log", url_for("admin.audit_log"), "admin.audit_log"),
-            ("Backup & export", url_for("admin.backup"), "admin.backup"),
+        sections = [
+            ("", [
+                _item("Dashboard", "admin.dashboard", "home"),
+                _item("Analytics", "analytics.institution", "trend"),
+                _item("Offerings & results", "admin.offerings", "clipboard"),
+            ]),
+            ("People", [
+                _item("Students", "admin.students", "users"),
+                _item("Teachers", "admin.teachers", "teacher"),
+            ]),
+            ("Academics", [
+                _item("Courses", "admin.courses", "book"),
+                _item("Departments", "admin.departments", "building"),
+                _item("Programs", "admin.programs", "cap"),
+                _item("Batches", "admin.batches", "layers"),
+                _item("Terms", "admin.terms", "clock"),
+                _item("Grading scheme", "admin.grading_scheme", "sliders"),
+            ]),
+            ("Operations", [
+                _item("Re-evaluations", "admin.reevaluations", "refresh"),
+                _item("Announcements", "admin.announcements", "megaphone"),
+                _item("Audit log", "admin.audit_log", "list"),
+                _item("Backup & export", "admin.backup", "database"),
+                _item("Account & security", "account.overview", "shield"),
+            ]),
         ]
-    items += [
-        ("Announcements", url_for("account.announcements"), "account.announcements"),
-        ("Account & security", url_for("account.overview"), "account.overview"),
-    ] if user.role != "admin" else [
-        ("Account & security", url_for("account.overview"), "account.overview"),
-    ]
-    return [{"label": label, "url": url, "endpoint": endpoint}
-            for label, url, endpoint in items]
+    return [{"title": title, "items": items} for title, items in sections]

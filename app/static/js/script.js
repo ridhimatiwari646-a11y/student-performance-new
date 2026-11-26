@@ -18,7 +18,7 @@
     });
 
     document.addEventListener("click", function (event) {
-        var target = event.target.closest ? event.target.closest("[data-set-all], [data-theme-toggle], [data-print]") : null;
+        var target = event.target.closest ? event.target.closest("[data-set-all], [data-theme-toggle], [data-print], [data-toggle-sidebar]") : null;
         if (!target) return;
 
         // Attendance: set every radio in the form to one status.
@@ -41,6 +41,10 @@
             try { localStorage.setItem("spa-theme", next); } catch (e) { /* ignore */ }
         }
 
+        if (target.hasAttribute("data-toggle-sidebar")) {
+            document.body.classList.toggle("sidebar-open");
+        }
+
         if (target.hasAttribute("data-print")) {
             event.preventDefault();
             window.print();
@@ -57,6 +61,9 @@
                 if (box.checked) input.value = "";
             }
         }
+    });
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") document.body.classList.remove("sidebar-open");
     });
     document.addEventListener("DOMContentLoaded", function () {
         document.querySelectorAll("input[data-absent-for]:checked").forEach(function (box) {

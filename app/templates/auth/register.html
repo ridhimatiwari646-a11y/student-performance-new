@@ -1,15 +1,9 @@
-{% extends "base.html" %}
-{% from "_macros.html" import flashes, csrf_field %}
+{% extends "_auth_layout.html" %}
+{% from "_macros.html" import flashes, csrf_field, icon %}
 {% block title %}Student registration{% endblock %}
-{% block body_class %}auth-page{% endblock %}
-{% block header %}{% endblock %}
-
-{% block body %}
-    <div class="auth-container register-container">
-        <div class="auth-brand">
-            <div class="brand-icon">SPA</div>
-            <p class="brand-subtitle">ACADEMIC MANAGEMENT SYSTEM</p>
-        </div>
+{% block auth_width %}register-container{% endblock %}
+{% block auth_width2 %}register-container{% endblock %}
+{% block auth_content %}
         <h1>Create your account</h1>
         <p class="auth-description">Register as a student to see your marks, attendance and analytics.</p>
         {{ flashes() }}
@@ -52,5 +46,4 @@
         <div class="auth-divider"></div>
         <p class="auth-bottom">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
         <p class="auth-footnote">Teacher and administrator accounts are created by the examination cell.</p>
-    </div>
 {% endblock %}

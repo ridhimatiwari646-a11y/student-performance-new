@@ -1,17 +1,22 @@
 {% extends "base.html" %}
-{% from "_macros.html" import stat, status_badge %}
+{% from "_macros.html" import stat, status_badge, icon, empty %}
 {% block title %}Teacher dashboard{% endblock %}
 {% block content %}
-<div class="page-header">
+<section class="hero">
     <div>
         <h1>Welcome, {{ teacher.user.name }}</h1>
-        <p>{{ teacher.designation }}{% if teacher.department %} · {{ teacher.department.name }}{% endif %}{% if term %} · {{ term.name }}{% endif %}</p>
+        <p>{{ teacher.designation }}{% if teacher.department %} · {{ teacher.department.name }}{% endif %}</p>
+        <div class="hero-meta">
+            {% if term %}<span class="hero-pill">{{ icon("clock") }} {{ term.name }}</span>{% endif %}
+            <span class="hero-pill">{{ icon("book") }} {{ cards|length }} course{{ '' if cards|length == 1 else 's' }} this term</span>
+            {% if pending_reevals %}<span class="hero-pill">{{ icon("refresh") }} {{ pending_reevals }} re-evaluation{{ '' if pending_reevals == 1 else 's' }} waiting</span>{% endif %}
+        </div>
+        <div class="hero-actions">
+            <a class="btn" href="{{ url_for('analytics.teacher_view') }}">{{ icon("trend") }} Teaching analytics</a>
+            {% if current_user.is_hod %}<a class="btn btn-ghost" href="{{ url_for('hod.dashboard') }}">{{ icon("check") }} HOD approvals</a>{% endif %}
+        </div>
     </div>
-    <div class="page-actions">
-        {% if current_user.is_hod %}<a class="btn btn-secondary" href="{{ url_for('hod.dashboard') }}">HOD approvals</a>{% endif %}
-        <a class="btn" href="{{ url_for('analytics.teacher_view') }}">My analytics</a>
-    </div>
-</div>
+</section>
 
 <div class="stats">
     {{ stat("Courses this term", cards|length) }}
@@ -20,7 +25,7 @@
     {{ stat("Pending re-evaluations", pending_reevals) }}
 </div>
 
-<h2 class="mb">This term</h2>
+<h2 class="section-title">This term</h2>
 {% if cards %}
 <div class="course-cards mb">
     {% for c in cards %}

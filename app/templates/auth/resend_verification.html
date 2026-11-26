@@ -1,11 +1,7 @@
-{% extends "base.html" %}
-{% from "_macros.html" import flashes, csrf_field %}
+{% extends "_auth_layout.html" %}
+{% from "_macros.html" import flashes, csrf_field, icon %}
 {% block title %}Verify your email{% endblock %}
-{% block body_class %}auth-page{% endblock %}
-{% block header %}{% endblock %}
-{% block body %}
-    <div class="auth-container">
-        <div class="auth-brand"><div class="brand-icon">SPA</div></div>
+{% block auth_content %}
         <h1>Verify your email</h1>
         <p class="auth-description">Enter your email and we'll send a new verification link.</p>
         {{ flashes() }}
@@ -16,5 +12,4 @@
             <button type="submit">Send verification link</button>
         </form>
         <div class="auth-links"><a href="{{ url_for('auth.login') }}">Back to sign in</a></div>
-    </div>
 {% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import flashes, csrf_field, icon %}
+{% block body_class %}auth-page{% endblock %}
+{% block body %}
+<div class="auth-split">
+    <section class="auth-hero" aria-hidden="false">
+        <a class="brand" href="{{ url_for('main.home') }}">
+            <span class="brand-mark">{{ icon("cap") }}</span>
+            <span class="brand-text"><span class="brand-name">{{ institution }}</span><span class="brand-sub">Academic Performance Portal</span></span>
+        </a>
+        <div>
+            <h2>Every mark, every class, every insight — in one place.</h2>
+            <p class="lead">Results, attendance and analytics for students, teachers, heads of department and the examination cell.</p>
+            <ul class="auth-features">
+                <li>{{ icon("trend") }}<span><strong>Live analytics</strong> — SGPA trends, class comparisons and early warnings for students who need help.</span></li>
+                <li>{{ icon("check") }}<span><strong>Transparent results</strong> — teacher submits, HOD approves, exam cell publishes. Every change is audited.</span></li>
+                <li>{{ icon("calendar") }}<span><strong>Attendance that matters</strong> — daily registers with automatic alerts below the minimum.</span></li>
+            </ul>
+        </div>
+        <p class="fine">Secure sign-in · two-factor authentication available · your data stays on the college server</p>
+        <span class="deco"></span>
+    </section>
+    <main class="auth-main">
+        <div class="auth-container {% block auth_width %}{% endblock %}">
+            <div class="auth-mobile-brand"><span class="brand-icon">{{ icon("cap") }}</span></div>
+            <div class="card auth-container {% block auth_width2 %}{% endblock %}">
+                {% block auth_content %}{% endblock %}
+            </div>
+        </div>
+    </main>
+</div>
+{% endblock %}

@@ -1,7 +1,9 @@
+{% macro icon(name, cls="") %}<svg class="icon {{ cls }}" aria-hidden="true" focusable="false"><use href="#i-{{ name }}"></use></svg>{% endmacro %}
+
 {% macro flashes() %}
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% for category, message in messages %}
-            <div class="flash flash-{{ category }}" role="alert">{{ message }}</div>
+            <div class="flash flash-{{ category }}" role="alert">{{ icon("check" if category == "success" else "alert") }}<span>{{ message }}</span></div>
         {% endfor %}
     {% endwith %}
 {% endmacro %}
@@ -24,12 +26,53 @@
     <span class="badge badge-{{ risk.level }}" title="{{ risk.reasons|join(', ') }}">{{ labels[risk.level] }}</span>
 {% endmacro %}
 
-{% macro stat(label, value, note=None, hero=False) %}
+{% macro stat(label, value, note=None, hero=False, ico=None, tone=None) %}
+    {% set rules = [
+        ("backlog", "alert", "red"), ("risk", "alert", "red"), ("deactivated", "x", "red"),
+        ("without a teacher", "alert", "amber"), ("awaiting", "clock", "amber"), ("pending", "clock", "amber"),
+        ("cgpa", "award", "violet"), ("sgpa", "trend", "blue"), ("rank", "award", "violet"),
+        ("percentile", "target", "violet"), ("attendance", "calendar", "green"), ("present", "check", "green"),
+        ("absent", "x", "red"), ("classes", "calendar", "blue"), ("pass", "check", "green"),
+        ("published", "check", "green"), ("credit", "credit", "violet"), ("student", "users", "blue"),
+        ("teacher", "teacher", "violet"), ("department", "building", "amber"), ("batch", "layers", "green"),
+        ("offering", "clipboard", "blue"), ("course", "book", "green"), ("term", "clock", "blue"),
+        ("weightage", "sliders", "amber"), ("marks", "pen", "blue"), ("average", "chart", "blue"),
+        ("median", "chart", "blue"), ("highest", "trend", "green"), ("deviation", "sliders", "violet"),
+        ("result", "award", "blue"), ("held", "calendar", "blue"), ("overall", "chart", "blue"),
+    ] %}
+    {% set ns = namespace(ico=ico, tone=tone) %}
+    {% if ns.ico is none %}
+        {% for key, i, t in rules %}
+            {% if ns.ico is none and key in label|lower %}{% set ns.ico = i %}{% set ns.tone = ns.tone or t %}{% endif %}
+        {% endfor %}
+    {% endif %}
+    {% set ico = ns.ico or "chart" %}{% set tone = ns.tone or "blue" %}
     <div class="stat {% if hero %}stat-hero{% endif %}">
-        <div class="stat-label">{{ label }}</div>
-        <div class="stat-value">{{ value }}</div>
-        {% if note %}<div class="stat-note">{{ note }}</div>{% endif %}
+        {% if ico %}<span class="stat-icon tone-{{ tone }}">{{ icon(ico) }}</span>{% endif %}
+        <div class="stat-body">
+            <div class="stat-label">{{ label }}</div>
+            <div class="stat-value">{{ value }}</div>
+            {% if note %}<div class="stat-note">{{ note }}</div>{% endif %}
+        </div>
     </div>
+{% endmacro %}
+
+{% macro ring(value, maximum, label, sub=None, size=132, display=None) %}
+    {% set r = 52 %}{% set c = 2 * 3.14159 * r %}
+    {% set frac = ((value or 0) / maximum) if maximum else 0 %}{% set frac = [[frac, 0]|max, 1]|min %}
+    <div class="ring">
+        <svg viewBox="0 0 120 120" width="{{ size }}" height="{{ size }}" role="img" aria-label="{{ label }}: {{ value }} of {{ maximum }}">
+            <circle class="ring-track" cx="60" cy="60" r="{{ r }}"></circle>
+            <circle class="ring-fill" cx="60" cy="60" r="{{ r }}" stroke-dasharray="{{ '%.1f'|format(c * frac) }} {{ '%.1f'|format(c) }}" transform="rotate(-90 60 60)"></circle>
+            <text x="60" y="64" text-anchor="middle" class="ring-value">{{ display if display is not none else value }}</text>
+            <text x="60" y="84" text-anchor="middle" class="ring-label">{{ sub or ('of ' ~ maximum) }}</text>
+        </svg>
+        <div class="ring-caption">{{ label }}</div>
+    </div>
+{% endmacro %}
+
+{% macro empty(message, ico="file") %}
+    <div class="empty-state">{{ icon(ico) }}<p>{{ message }}</p></div>
 {% endmacro %}
 
 {% macro chart(id, spec) %}

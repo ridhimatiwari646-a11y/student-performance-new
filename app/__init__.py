@@ -129,12 +129,24 @@ def _register_template_helpers(app):
 
     @app.context_processor
     def inject_globals():
-        nav, unread = [], 0
+        from datetime import date
+
+        from .models import AcademicTerm
+
+        nav, unread, term = [], 0, None
         if current_user.is_authenticated:
             nav = nav_for(current_user)
             unread = current_user.unread_notifications
-        return {"nav": nav, "unread_count": unread,
+            term = AcademicTerm.current()
+        return {"nav": nav, "unread_count": unread, "current_term": term,
+                "current_date": date.today(),
                 "institution": app.config["INSTITUTION_NAME"]}
+
+    @app.template_filter("initials")
+    def initials(name):
+        parts = [p for p in (name or "").replace(".", " ").split()
+                 if p.lower() not in ("dr", "prof", "mr", "mrs", "ms")]
+        return "".join(p[0] for p in parts[:2]).upper() or "?"
 
     @app.template_filter("dt")
     def format_datetime(value, fmt="%d %b %Y, %H:%M"):

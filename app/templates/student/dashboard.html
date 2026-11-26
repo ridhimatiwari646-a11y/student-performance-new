@@ -1,24 +1,32 @@
 {% extends "base.html" %}
-{% from "_macros.html" import stat, chart, attendance_cell, status_badge %}
+{% from "_macros.html" import stat, chart, attendance_cell, status_badge, icon, ring, empty %}
 {% block title %}Student dashboard{% endblock %}
 {% block content %}
-<div class="page-header">
+<section class="hero">
     <div>
-        <h1>Welcome, {{ student.user.name.split()[0] }}</h1>
-        <p>{{ student.roll_no }} · {{ student.batch.name if student.batch else (student.department.name if student.department else '') }} · Semester {{ student.semester }}{% if term %} · {{ term.name }}{% endif %}</p>
+        <h1>Hello, {{ student.user.name.split()[0] }}</h1>
+        <p>Here's how your semester is going.</p>
+        <div class="hero-meta">
+            <span class="hero-pill">{{ icon("user") }} {{ student.roll_no }}</span>
+            {% if student.batch %}<span class="hero-pill">{{ icon("layers") }} {{ student.batch.name }}</span>{% endif %}
+            <span class="hero-pill">{{ icon("cap") }} Semester {{ student.semester }}</span>
+        </div>
+        <div class="hero-actions">
+            <a class="btn" href="{{ url_for('analytics.student_view') }}">{{ icon("trend") }} My analytics</a>
+            <a class="btn btn-ghost" href="{{ url_for('student.results_page') }}">{{ icon("award") }} All results</a>
+        </div>
     </div>
-    <div class="page-actions">
-        <a class="btn btn-secondary" href="{{ url_for('student.results_page') }}">All results</a>
-        <a class="btn" href="{{ url_for('analytics.student_view') }}">My analytics</a>
+    <div class="hero-rings">
+        {{ ring(cgpa, 10, "CGPA", "out of 10", display=cgpa|num) }}
+        {% if overall_attendance.percent is not none %}<div class="ring-alt">{{ ring(overall_attendance.percent, 100, "Attendance", "this term", display=overall_attendance.percent|num(0) ~ "%") }}</div>{% endif %}
     </div>
-</div>
+</section>
 
 <div class="stats">
-    {{ stat("CGPA", cgpa|num, "Across all published results") }}
-    {{ stat("Last SGPA", last_sgpa|num if last_sgpa is not none else "—") }}
-    {{ stat("Attendance this term", (overall_attendance.percent ~ "%") if overall_attendance.percent is not none else "—", "Minimum required " ~ threshold ~ "%") }}
-    {{ stat("Credits earned", credits) }}
-    {{ stat("Active backlogs", backlogs|length, "Courses to clear" if backlogs else "None") }}
+    {{ stat("Last SGPA", last_sgpa|num if last_sgpa is not none else "—", "Most recent published term", ico="trend", tone="blue") }}
+    {{ stat("Credits earned", credits, "Across all terms", ico="credit", tone="violet") }}
+    {{ stat("Courses this term", current_rows|length, term.name if term else None, ico="book", tone="green") }}
+    {{ stat("Active backlogs", backlogs|length, "Courses to clear" if backlogs else "All clear", ico="alert" if backlogs else "check", tone="red" if backlogs else "green") }}
 </div>
 
 {% for row in current_rows if row.low %}
@@ -26,7 +34,7 @@
     {% endif %}{{ row.enrollment.offering.course.course_code }}{{ ", " if not loop.last }}{% if loop.last %}. Attend regularly to stay eligible for exams.</div>{% endif %}
 {% endfor %}
 
-<div class="grid-2">
+<div class="grid-wide">
     <section class="card">
         <div class="card-header"><h2>This term's courses</h2></div>
         {% if current_rows %}
@@ -62,7 +70,7 @@
         {% for a in announcements %}
             <li><strong>{{ a.title }}</strong> <span class="meta">· {{ a.offering.course.course_code if a.offering else (a.department.code if a.department else 'College') }} · {{ a.created_at|dt }}</span><br><span class="small">{{ a.body }}</span></li>
         {% else %}
-            <li class="muted">No announcements.</li>
+            <li>{{ empty("No announcements right now.", "megaphone") }}</li>
         {% endfor %}
         </ul>
     </section>
@@ -72,7 +80,7 @@
         <ul class="list">
             {% for e in backlogs %}<li><strong>{{ e.offering.course.course_code }}</strong> {{ e.offering.course.course_name }} <span class="meta">· {{ e.offering.term.name }} · {{ e.final_percent|num }}%</span></li>{% endfor %}
         </ul>
-        {% else %}<p class="muted">No backlogs. Well done!</p>{% endif %}
+        {% else %}{{ empty("No backlogs — well done!", "check") }}{% endif %}
     </section>
 </div>
 {% endblock %}
