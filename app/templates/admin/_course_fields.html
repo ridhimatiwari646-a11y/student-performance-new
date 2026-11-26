@@ -1,0 +1,8 @@
+<div class="form-grid">
+    <div><label for="course_code">Code</label><input id="course_code" name="course_code" value="{{ course.course_code if course else '' }}" maxlength="20" required></div>
+    <div><label for="course_name">Name</label><input id="course_name" name="course_name" value="{{ course.course_name if course else '' }}" maxlength="100" required></div>
+    <div><label for="credits">Credits</label><input id="credits" name="credits" type="number" min="1" max="30" value="{{ course.credits if course else 4 }}" required></div>
+    <div><label for="course_type">Type</label><select id="course_type" name="course_type">{% for t in types %}<option value="{{ t }}" {% if course and course.course_type == t %}selected{% endif %}>{{ t|title }}</option>{% endfor %}</select></div>
+    <div><label for="department_id">Department</label><select id="department_id" name="department_id"><option value="">—</option>{% for d in departments %}<option value="{{ d.id }}" {% if course and course.department_id == d.id %}selected{% endif %}>{{ d.code }} — {{ d.name }}</option>{% endfor %}</select></div>
+    <div><label for="semester">Semester</label><input id="semester" name="semester" type="number" min="1" max="12" value="{{ course.semester if course and course.semester else '' }}"></div>
+</div>

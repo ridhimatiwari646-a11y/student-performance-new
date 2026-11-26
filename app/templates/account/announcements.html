@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Announcements{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Announcements</h1><p>College and department notices.</p></div></div>
+<section class="card">
+    <ul class="list">
+    {% for a in items %}
+        <li><strong>{{ a.title }}</strong>
+            <div class="meta">{{ a.department.name if a.department else 'Whole college' }} · {{ a.author.name if a.author else 'Admin' }} · {{ a.created_at|dt }}</div>
+            <p class="small mt">{{ a.body }}</p></li>
+    {% else %}
+        <li class="muted">No announcements.</li>
+    {% endfor %}
+    </ul>
+</section>
+{% endblock %}

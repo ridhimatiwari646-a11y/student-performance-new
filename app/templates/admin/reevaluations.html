@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Re-evaluation requests{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Re-evaluation requests</h1></div></div>
+<form method="GET" class="filters">
+    <div><label for="status">Status</label><select id="status" name="status" data-autosubmit><option value="">All</option>{% for s in ['pending', 'approved', 'rejected', 'completed'] %}<option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s|title }}</option>{% endfor %}</select></div>
+</form>
+{% include "_reevaluation_list.html" %}
+{% endblock %}

@@ -1,0 +1,17 @@
+<div class="table-container">
+    <table>
+        <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Item</th><th>Details</th><th>IP</th></tr></thead>
+        <tbody>
+        {% for a in recent %}
+            <tr>
+                <td class="nowrap">{{ a.created_at|dt }}</td>
+                <td>{{ a.user.name if a.user else 'System' }}</td>
+                <td><code>{{ a.action }}</code></td>
+                <td class="small">{{ a.entity_type or '' }}{% if a.entity_id %} #{{ a.entity_id }}{% endif %}</td>
+                <td class="small muted">{{ (a.details or '')|truncate(140) }}</td>
+                <td class="small muted">{{ a.ip_address or '' }}</td>
+            </tr>
+        {% else %}<tr><td colspan="6" class="empty">No activity yet.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</div>

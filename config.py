@@ -77,6 +77,25 @@ class Config:
     LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
     LOG_DIR = os.environ.get("LOG_DIR", str(BASE_DIR / "logs"))
 
+    # Institution / features
+    INSTITUTION_NAME = os.environ.get("INSTITUTION_NAME", "Student Performance Analytics")
+    APP_BASE_URL = os.environ.get("APP_BASE_URL", "")  # used in email links
+    ALLOW_SELF_REGISTRATION = _bool("ALLOW_SELF_REGISTRATION", True)
+    REQUIRE_EMAIL_VERIFICATION = _bool("REQUIRE_EMAIL_VERIFICATION", False)
+    REQUIRE_2FA_FOR_ADMINS = _bool("REQUIRE_2FA_FOR_ADMINS", False)
+    ATTENDANCE_THRESHOLD = int(os.environ.get("ATTENDANCE_THRESHOLD", "75"))
+    REEVALUATION_WINDOW_DAYS = int(os.environ.get("REEVALUATION_WINDOW_DAYS", "15"))
+    PASSWORD_RESET_HOURS = int(os.environ.get("PASSWORD_RESET_HOURS", "2"))
+    MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # uploads (Excel/CSV) up to 5 MB
+
+    # Email. Without MAIL_SERVER, emails are written to instance/mail_outbox/.
+    MAIL_SERVER = os.environ.get("MAIL_SERVER", "")
+    MAIL_PORT = int(os.environ.get("MAIL_PORT", "587"))
+    MAIL_USE_TLS = _bool("MAIL_USE_TLS", True)
+    MAIL_USERNAME = os.environ.get("MAIL_USERNAME", "")
+    MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD", "")
+    MAIL_FROM = os.environ.get("MAIL_FROM", "no-reply@example.edu")
+
 
 class DevelopmentConfig(Config):
     DEBUG = True

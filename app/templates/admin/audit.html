@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pagination %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Audit log</h1><p>Every change to marks, results, accounts and settings — who, what, when and from where.</p></div></div>
+<form method="GET" class="filters">
+    <div><label for="action">Action</label><select id="action" name="action" data-autosubmit><option value="">All actions</option>{% for a in actions %}<option value="{{ a }}" {% if action == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+</form>
+<section class="card">
+    {% with recent=page.items %}{% include "admin/_audit_table.html" %}{% endwith %}
+    {{ pagination(page, 'admin.audit_log') }}
+</section>
+{% endblock %}

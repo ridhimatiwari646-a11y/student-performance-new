@@ -1,117 +1,67 @@
 {% extends "base.html" %}
-{% block title %}Teacher Dashboard{% endblock %}
-{% block header_subtitle %}Teacher Dashboard{% endblock %}
-{% block footer_subtitle %}Teacher Academic Workspace{% endblock %}
-
+{% from "_macros.html" import stat, status_badge %}
+{% block title %}Teacher dashboard{% endblock %}
 {% block content %}
-        <section class="welcome-section">
-            <h1>Welcome, {{ user.name }}!</h1>
-            <p>Manage course information and review student performance.</p>
-        </section>
+<div class="page-header">
+    <div>
+        <h1>Welcome, {{ teacher.user.name }}</h1>
+        <p>{{ teacher.designation }}{% if teacher.department %} · {{ teacher.department.name }}{% endif %}{% if term %} · {{ term.name }}{% endif %}</p>
+    </div>
+    <div class="page-actions">
+        {% if current_user.is_hod %}<a class="btn btn-secondary" href="{{ url_for('hod.dashboard') }}">HOD approvals</a>{% endif %}
+        <a class="btn" href="{{ url_for('analytics.teacher_view') }}">My analytics</a>
+    </div>
+</div>
 
-        <section class="information-card">
-            <h2>Teacher Information</h2>
-            <div class="information-grid">
-                <p><strong>Name:</strong> {{ user.name }}</p>
-                <p><strong>Employee ID:</strong> {{ teacher.employee_id }}</p>
-                <p><strong>Email:</strong> {{ user.email }}</p>
-                <p><strong>Department:</strong> {{ teacher.department }}</p>
-                <p><strong>Designation:</strong> {{ teacher.designation }}</p>
-            </div>
-        </section>
+<div class="stats">
+    {{ stat("Courses this term", cards|length) }}
+    {{ stat("Students taught", cards|sum(attribute='students')) }}
+    {{ stat("Awaiting your submission", cards|selectattr('offering.marks_status', 'equalto', 'draft')|list|length) }}
+    {{ stat("Pending re-evaluations", pending_reevals) }}
+</div>
 
-        <section class="statistics-grid">
-            <div class="stat-card">
-                <p>Available Courses</p>
-                <h2>{{ courses|length }}</h2>
-            </div>
-            <div class="stat-card">
-                <p>Students Evaluated</p>
-                <h2>{{ records|length }}</h2>
-            </div>
-            <div class="stat-card">
-                <p>Class Average</p>
-                <h2>{% if average is not none %}{{ average }}%{% else %}--{% endif %}</h2>
-            </div>
-        </section>
+<h2 class="mb">This term</h2>
+{% if cards %}
+<div class="course-cards mb">
+    {% for c in cards %}
+    {% set o = c.offering %}
+    <a class="card course-card" href="{{ url_for('teacher.offering', offering_id=o.id) }}">
+        <div class="code">{{ o.course.course_code }} · {{ o.batch.name if o.batch else 'Open' }}</div>
+        <h3>{{ o.course.course_name }}</h3>
+        <div class="kv"><span>Status</span>{{ status_badge(o.marks_status) }}</div>
+        <div class="kv"><span>Students</span><strong>{{ c.students }}</strong></div>
+        <div class="kv"><span>Classes taken</span><strong>{{ c.sessions }}</strong></div>
+        <div class="kv"><span>Class attendance</span><strong>{{ (c.attendance ~ '%') if c.attendance is not none else '—' }}</strong></div>
+        <div class="kv"><span>Marks entered</span><strong>{{ c.filled }}/{{ c.expected }}</strong></div>
+        {% if c.expected %}<progress max="{{ c.expected }}" value="{{ c.filled }}"></progress>{% endif %}
+        {% if o.review_note and o.marks_status == 'draft' %}<div class="notice notice-warn small mt">HOD note: {{ o.review_note }}</div>{% endif %}
+    </a>
+    {% endfor %}
+</div>
+{% else %}
+<section class="card"><p class="muted">You have no courses assigned in the current term. The examination cell or your HOD assigns courses.</p></section>
+{% endif %}
 
-        <section class="content-card">
-            <h2>Course Performance Overview</h2>
-            <p class="section-description">
-                Select a course to view the marks and performance
-                of students enrolled in the system.
-            </p>
-
-            <form method="GET" action="{{ url_for('teacher.dashboard') }}" class="course-selector">
-                <label for="course_id">Select Course</label>
-                <select name="course_id" id="course_id" required>
-                    <option value="">Choose a course</option>
-                    {% for course in courses %}
-                    <option value="{{ course.id }}" {% if selected_course == course.id %}selected{% endif %}>
-                        {{ course.course_code }} - {{ course.course_name }}
-                    </option>
-                    {% endfor %}
-                </select>
-                <button type="submit">View Course Results</button>
-            </form>
-        </section>
-
-        {% if selected_course %}
-        <section class="content-card">
-            <h2>Student Performance Records</h2>
-            <p class="section-description">
-                Course-wise academic results for the selected subject.
-            </p>
-            <div class="table-container">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Roll Number</th>
-                            <th>Student Name</th>
-                            <th>Course</th>
-                            <th>Marks</th>
-                            <th>Result Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for row in records %}
-                        <tr>
-                            <td>{{ row.roll_no }}</td>
-                            <td>{{ row.name }}</td>
-                            <td>{{ row.course_code }}</td>
-                            <td>{{ row.marks }}/100</td>
-                            <td>
-                                {% if row.passed %}
-                                    <span class="status-badge passed">Passed</span>
-                                {% else %}
-                                    <span class="status-badge pending">Below Passing Marks</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% else %}
-                        <tr>
-                            <td colspan="5" class="empty-message">
-                                No student marks are available for this course.
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </section>
-        {% endif %}
-
-        <section class="content-card">
-            <h2>Teacher Workspace</h2>
-            <div class="workspace-grid">
-                <div class="workspace-item">
-                    <h3>Course Monitoring</h3>
-                    <p>Review available courses and inspect recorded student performance.</p>
-                </div>
-                <div class="workspace-item">
-                    <h3>Performance Analysis</h3>
-                    <p>Examine student marks and class averages for selected courses.</p>
-                </div>
-            </div>
-        </section>
+{% if past_offerings %}
+<section class="card">
+    <h2>Previous terms</h2>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Term</th><th>Course</th><th>Batch</th><th class="num">Students</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            {% for o in past_offerings %}
+                <tr>
+                    <td>{{ o.term.name }}</td>
+                    <td>{{ o.course.course_code }} {{ o.course.course_name }}</td>
+                    <td>{{ o.batch.name if o.batch else 'Open' }}</td>
+                    <td class="num">{{ o.enrollments|length }}</td>
+                    <td>{{ status_badge(o.marks_status) }}</td>
+                    <td class="nowrap"><a href="{{ url_for('teacher.offering', offering_id=o.id) }}">Open</a> · <a href="{{ url_for('analytics.offering', offering_id=o.id) }}">Analytics</a></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
 {% endblock %}

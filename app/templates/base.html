@@ -4,7 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Student Performance Analytics{% endblock %} | Student Performance Analytics</title>
+    <title>{% block title %}Dashboard{% endblock %} | {{ institution }}</title>
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 
@@ -13,34 +14,50 @@
 {% block header %}
     <header class="main-header">
         <div class="header-content">
-            <div>
-                <h1>Student Performance Analytics</h1>
-                <p>{% block header_subtitle %}{% endblock %}</p>
-            </div>
+            <a class="brand" href="{{ url_for('main.home') }}">
+                <span class="brand-mark">SPA</span>
+                <span>
+                    <span class="brand-name">{{ institution }}</span><br>
+                    <span class="brand-sub">Academic Performance Portal</span>
+                </span>
+            </a>
 
-            {% if current_user.is_authenticated %}
-            <form method="POST" action="{{ url_for('auth.logout') }}" class="logout-form">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <span class="header-user">{{ current_user.name }} · {{ current_user.role|title }}</span>
-                <button type="submit" class="logout-btn">Logout</button>
-            </form>
-            {% endif %}
+            <div class="header-actions">
+                <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch light or dark theme">Theme</button>
+                {% if current_user.is_authenticated %}
+                <a class="icon-btn" href="{{ url_for('account.notifications') }}" aria-label="Notifications">
+                    Alerts{% if unread_count %}<span class="count-pill">{{ unread_count }}</span>{% endif %}
+                </a>
+                <span class="header-user">{{ current_user.name }} · {{ 'HOD' if current_user.is_hod else current_user.role|title }}</span>
+                <form method="POST" action="{{ url_for('auth.logout') }}" class="logout-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="logout-btn">Logout</button>
+                </form>
+                {% endif %}
+            </div>
         </div>
     </header>
 {% endblock %}
 
 {% block body %}
-    <main class="dashboard-container">
-        {{ flashes() }}
-        {% block content %}{% endblock %}
-    </main>
-
-    <footer class="footer">
-        <p>Student Performance Analytics System</p>
-        <p>{% block footer_subtitle %}Academic Performance Monitoring Portal{% endblock %}</p>
-    </footer>
+    <div class="layout">
+        <aside class="sidebar">
+            <nav aria-label="Main">
+                {% for item in nav %}
+                <a class="nav-link {% if request.endpoint == item.endpoint %}active{% endif %}" href="{{ item.url }}">{{ item.label }}</a>
+                {% endfor %}
+            </nav>
+        </aside>
+        <main class="content">
+            {{ flashes() }}
+            {% block content %}{% endblock %}
+            <footer class="footer">{{ institution }} · Academic Performance Monitoring Portal</footer>
+        </main>
+    </div>
 {% endblock %}
 
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+    {% block scripts %}{% endblock %}
 </body>
 </html>

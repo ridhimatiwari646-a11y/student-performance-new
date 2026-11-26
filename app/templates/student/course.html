@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stat, csrf_field, result_badge, status_badge %}
+{% block title %}{{ offering.course.course_code }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <div class="breadcrumb"><a href="{{ url_for('student.dashboard') }}">Dashboard</a> / {{ offering.term.name }}</div>
+        <h1>{{ offering.course.course_code }} · {{ offering.course.course_name }}</h1>
+        <p>{{ offering.course.credits }} credits · {{ offering.teacher.user.name if offering.teacher else 'Teacher not assigned' }}</p>
+    </div>
+</div>
+
+<div class="stats">
+    {% if offering.is_published %}
+        {{ stat("Final marks", enrollment.final_percent|num ~ "%") }}
+        {{ stat("Grade", enrollment.grade, "Grade point " ~ (enrollment.grade_point|num(1))) }}
+    {% else %}
+        {{ stat("Result", "In progress", "Internal marks appear as they are entered") }}
+    {% endif %}
+    {{ stat("Attendance", (attendance.percent ~ "%") if attendance.percent is not none else "—", attendance.present ~ " present · " ~ attendance.absent ~ " absent · " ~ attendance.late ~ " late") }}
+</div>
+
+<div class="grid-2">
+    <section class="card">
+        <h2>Marks breakdown</h2>
+        <div class="table-container">
+            <table>
+                <thead><tr><th>Component</th><th>Type</th><th class="num">Weightage</th><th class="num">Marks</th></tr></thead>
+                <tbody>
+                {% for row in components %}
+                    <tr>
+                        <td>{{ row.component.name }}</td>
+                        <td>{{ row.component.kind|title }}</td>
+                        <td class="num">{{ row.component.weightage|num(0) }}%</td>
+                        <td class="num">
+                            {% if row.hidden %}<span class="muted">After publication</span>
+                            {% elif row.mark is none or (row.mark.marks is none and not row.mark.is_absent) %}<span class="muted">Not entered</span>
+                            {% elif row.mark.is_absent %}<span class="badge badge-bad">Absent</span>
+                            {% else %}{{ row.mark.marks|num }} / {{ row.component.max_marks|num(0) }}{% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="4" class="empty">The assessment plan has not been set up yet.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Attendance log</h2>
+        <div class="table-container">
+            <table>
+                <thead><tr><th>Date</th><th>Topic</th><th>Status</th></tr></thead>
+                <tbody>
+                {% for row in sessions|reverse %}
+                    <tr>
+                        <td class="nowrap">{{ row.session.held_on|d }}</td>
+                        <td>{{ row.session.topic or '—' }}</td>
+                        <td>{% set cls = {"present": "good", "late": "warn", "absent": "bad", "excused": "info"} %}
+                            {% if row.status %}<span class="badge badge-{{ cls[row.status] }}">{{ row.status|title }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="3" class="empty">No classes recorded yet.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<div class="grid-2">
+    <section class="card">
+        <h2>Re-evaluation</h2>
+        {% for r in requests %}
+            <div class="notice {% if r.status == 'pending' %}notice-warn{% endif %}">
+                <strong>{{ r.status|title }}</strong> · requested {{ r.created_at|dt }}<br>
+                <span class="small">{{ r.reason }}</span>
+                {% if r.response %}<br><strong class="small">Response:</strong> <span class="small">{{ r.response }}</span>{% endif %}
+            </div>
+        {% endfor %}
+        {% if can_request %}
+        <form method="POST" action="{{ url_for('student.request_reevaluation', enrollment_id=enrollment.id) }}">
+            {{ csrf_field() }}
+            <label for="reason">Why should this be re-evaluated?</label>
+            <textarea id="reason" name="reason" minlength="10" maxlength="2000" required></textarea>
+            <div class="form-actions"><button type="submit">Request re-evaluation</button>
+            <span class="small muted">Available for {{ window }} days after results are published.</span></div>
+        </form>
+        {% elif not requests %}
+            <p class="muted">Re-evaluation can be requested within {{ window }} days of results being published.</p>
+        {% endif %}
+    </section>
+
+    <section class="card">
+        <h2>Course feedback</h2>
+        <p class="section-description">Anonymous to your teacher — only averages and comments are shown.</p>
+        <form method="POST" action="{{ url_for('student.submit_feedback', enrollment_id=enrollment.id) }}">
+            {{ csrf_field() }}
+            <label for="rating">Overall rating</label>
+            <select id="rating" name="rating" required>
+                <option value="">Choose…</option>
+                {% for n, label in [(5, "5 — Excellent"), (4, "4 — Good"), (3, "3 — Average"), (2, "2 — Poor"), (1, "1 — Very poor")] %}
+                <option value="{{ n }}" {% if feedback and feedback.rating == n %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <label for="comment">Comments (optional)</label>
+            <textarea id="comment" name="comment" maxlength="2000">{{ feedback.comment if feedback and feedback.comment else '' }}</textarea>
+            <div class="form-actions"><button type="submit">{{ 'Update feedback' if feedback else 'Submit feedback' }}</button></div>
+        </form>
+    </section>
+</div>
+
+{% if announcements %}
+<section class="card">
+    <h2>Class announcements</h2>
+    <ul class="list">
+        {% for a in announcements %}<li><strong>{{ a.title }}</strong> <span class="meta">· {{ a.created_at|dt }}</span><br><span class="small">{{ a.body }}</span></li>{% endfor %}
+    </ul>
+</section>
+{% endif %}
+{% endblock %}

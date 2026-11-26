@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, pagination %}
+{% block title %}Courses{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Courses</h1><p>Set department and semester so offerings can be created in bulk for a batch.</p></div></div>
+<section class="card">
+    <details class="disclosure"><summary>Add course</summary>
+    <form method="POST">
+        {{ csrf_field() }}
+        {% with course=None %}{% include "admin/_course_fields.html" %}{% endwith %}
+        <div class="form-actions"><button type="submit">Add course</button></div>
+    </form>
+    </details>
+</section>
+<form method="GET" class="filters">
+    <div><label for="q">Search</label><input id="q" name="q" value="{{ search }}" placeholder="Code or name"></div>
+    <div><label for="f-dept">Department</label><select id="f-dept" name="department_id" data-autosubmit><option value="">All</option>{% for d in departments %}<option value="{{ d.id }}" {% if dept_id == d.id %}selected{% endif %}>{{ d.code }}</option>{% endfor %}</select></div>
+    <div><button type="submit" class="btn-secondary">Filter</button></div>
+</form>
+<section class="card">
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Code</th><th>Name</th><th class="num">Credits</th><th>Type</th><th>Department</th><th class="num">Semester</th><th class="num">Offerings</th><th></th></tr></thead>
+            <tbody>
+            {% for c in page.items %}
+                <tr><td>{{ c.course_code }}</td><td>{{ c.course_name }}</td><td class="num">{{ c.credits }}</td><td>{{ c.course_type|title }}</td><td>{{ c.department.code if c.department else '—' }}</td><td class="num">{{ c.semester or '—' }}</td><td class="num">{{ c.offerings|length }}</td>
+                <td><a href="{{ url_for('admin.edit_course', course_id=c.id) }}">Edit</a></td></tr>
+            {% else %}<tr><td colspan="8" class="empty">No courses found.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pagination(page, 'admin.courses') }}
+</section>
+{% endblock %}

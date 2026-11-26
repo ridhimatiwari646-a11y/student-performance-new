@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stat, chart %}
+{% block title %}Institution analytics{% endblock %}
+{% block content %}
+{% set s = data.summary %}
+<div class="page-header">
+    <div><h1>Institution analytics</h1><p>{{ term.name if term else 'All terms' }}</p></div>
+    <div class="page-actions">
+        <a class="btn btn-secondary" href="{{ url_for('analytics.institution_export', term_id=term.id if term else None) }}">Export to Excel</a>
+        <button type="button" class="btn-secondary" data-print>Print / PDF</button>
+    </div>
+</div>
+<form method="GET" class="filters">
+    <div><label for="term_id">Term</label>
+        <select id="term_id" name="term_id" data-autosubmit><option value="">All terms</option>{% for t in terms %}<option value="{{ t.id }}" {% if term and t.id == term.id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></div>
+</form>
+
+<div class="stats">
+    {{ stat("Overall pass rate", (s.pass_rate ~ "%") if s.pass_rate is not none else "—", hero=True) }}
+    {{ stat("Average marks", (s.mean|num(1) ~ "%") if s.mean is not none else "—") }}
+    {{ stat("Students", data.counts.students) }}
+    {{ stat("Teachers", data.counts.teachers) }}
+    {{ stat("Courses", data.counts.courses) }}
+    {{ stat("Course offerings", data.counts.offerings) }}
+</div>
+
+<div class="grid-2">
+    <section class="card chart-card">
+        <h2>Pass rate by department</h2>
+        {{ chart("dept-pass", {"type": "hbar", "data": data.dept_pass_chart, "max": 100, "unit": "%", "seriesName": "Pass rate", "labelName": "Department", "decimals": 1, "empty": "No approved results yet."}) }}
+    </section>
+    <section class="card chart-card">
+        <h2>Average CGPA by department</h2>
+        {{ chart("dept-cgpa", {"type": "hbar", "data": data.dept_cgpa_chart, "max": 10, "seriesName": "Average CGPA", "labelName": "Department", "decimals": 2, "empty": "No published results yet."}) }}
+    </section>
+</div>
+
+<div class="grid-2">
+    <section class="card chart-card">
+        <h2>Year-on-year trend</h2>
+        <p class="section-description">Pass rate per term across the institution.</p>
+        {{ chart("trend", {"type": "line", "data": data.trend, "series": [{"key": "pass_rate", "name": "Pass rate"}], "max": 100, "unit": "%", "labelName": "Term", "decimals": 1, "empty": "No approved results yet."}) }}
+    </section>
+    <section class="card chart-card">
+        <h2>Grade distribution</h2>
+        {{ chart("grades", {"type": "bar", "data": data.grades, "seriesName": "Results", "labelName": "Grade", "decimals": 0}) }}
+    </section>
+</div>
+
+<section class="card">
+    <h2>Departments</h2>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Department</th><th class="num">Students</th><th class="num">Pass rate</th><th class="num">Average CGPA</th><th class="num">Active backlogs</th><th></th></tr></thead>
+            <tbody>
+            {% for d in data.departments %}
+                <tr><td>{{ d.name }}</td><td class="num">{{ d.students }}</td><td class="num">{{ (d.pass_rate ~ '%') if d.pass_rate is not none else '—' }}</td><td class="num">{{ d.avg_cgpa|num }}</td><td class="num">{{ d.backlogs }}</td>
+                <td><a href="{{ url_for('analytics.department', department_id=d.id, term_id=term.id if term else None) }}">Details</a></td></tr>
+            {% else %}<tr><td colspan="6" class="empty">No departments yet.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

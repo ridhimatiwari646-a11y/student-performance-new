@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}Announcements{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Announcements</h1><p>Sent as notifications and shown on dashboards.</p></div></div>
+<section class="card">
+    <h2>New announcement</h2>
+    <form method="POST">
+        {{ csrf_field() }}
+        <div class="form-grid">
+            <div><label for="audience">Audience</label><select id="audience" name="audience">{% for a in audiences %}<option value="{{ a }}">{{ a|title }}</option>{% endfor %}</select></div>
+            <div><label for="dept">Department</label><select id="dept" name="department_id"><option value="">Whole college</option>{% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select></div>
+        </div>
+        <label for="title">Title</label><input id="title" name="title" maxlength="150" required>
+        <label for="body">Message</label><textarea id="body" name="body" maxlength="5000" required></textarea>
+        <div class="form-actions"><button type="submit">Send announcement</button></div>
+    </form>
+</section>
+<section class="card">
+    <h2>Recent</h2>
+    <ul class="list">
+    {% for a in items %}
+        <li><strong>{{ a.title }}</strong>
+            <form method="POST" class="inline-form" data-confirm="Delete this announcement?">{{ csrf_field() }}<input type="hidden" name="delete_id" value="{{ a.id }}"><button type="submit" class="btn-small btn-secondary">Delete</button></form>
+            <div class="meta">{{ a.audience|title }} · {{ a.offering.label if a.offering else (a.department.name if a.department else 'Whole college') }} · {{ a.author.name if a.author else '' }} · {{ a.created_at|dt }}</div>
+            <p class="small">{{ a.body }}</p></li>
+    {% else %}<li class="muted">No announcements yet.</li>{% endfor %}
+    </ul>
+</section>
+{% endblock %}

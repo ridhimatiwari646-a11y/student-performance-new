@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}Backup & export{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Backup & export</h1><p>Database: {{ backend }}</p></div></div>
+<div class="grid-2">
+<section class="card">
+    <h2>Database backups</h2>
+    <p class="section-description">Backups are saved in <code>instance/backups/</code> (the newest 14 are kept). Schedule <code>flask backup</code> daily — see the deployment guide.</p>
+    <form method="POST">{{ csrf_field() }}<button type="submit">Create backup now</button></form>
+    <ul class="list mt">
+    {% for b in backups %}
+        <li><a href="{{ url_for('admin.backup', download=b.name) }}">{{ b.name }}</a> <span class="meta">· {{ (b.size / 1024)|round(1) }} KB · {{ b.modified|dt }} UTC</span></li>
+    {% else %}<li class="muted">No backups yet.</li>{% endfor %}
+    </ul>
+</section>
+<section class="card">
+    <h2>Export data</h2>
+    <p class="section-description">One Excel workbook with students (with CGPA and backlogs), teachers, courses and all approved/published results.</p>
+    <a class="btn" href="{{ url_for('admin.export_all') }}">Download Excel export</a>
+</section>
+</div>
+{% endblock %}

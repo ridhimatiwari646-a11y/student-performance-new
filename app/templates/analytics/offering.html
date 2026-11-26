@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stat, chart, status_badge, risk_badge %}
+{% block title %}Analytics · {{ offering.course.course_code }}{% endblock %}
+{% block content %}
+{% set s = data.summary %}
+<div class="page-header">
+    <div>
+        <div class="breadcrumb"><a href="{{ url_for('teacher.offering', offering_id=offering.id) }}">{{ offering.course.course_code }}</a> / Analytics</div>
+        <h1>{{ offering.course.course_code }} · {{ offering.course.course_name }}</h1>
+        <p>{{ offering.batch.name if offering.batch else 'Open' }} · {{ offering.term.name }} · {{ status_badge(offering.marks_status) }}{% if offering.marks_status == 'draft' %} · projected from marks entered so far{% endif %}</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-secondary" href="{{ url_for('analytics.offering_export', offering_id=offering.id) }}">Export to Excel</a>
+        <button type="button" class="btn-secondary" data-print>Print / PDF</button>
+    </div>
+</div>
+
+<div class="stats">
+    {{ stat("Class average", (s.mean|num(1) ~ "%") if s.mean is not none else "—", "Median " ~ (s.median|num(1)) ~ "%") }}
+    {{ stat("Pass rate", (s.pass_rate ~ "%") if s.pass_rate is not none else "—") }}
+    {{ stat("Highest / lowest", (s.max|num(0)) ~ " / " ~ (s.min|num(0))) }}
+    {{ stat("Std deviation", s.stdev|num(1)) }}
+    {{ stat("Attendance", (data.attendance_avg ~ "%") if data.attendance_avg is not none else "—") }}
+    {{ stat("At-risk students", data.at_risk|length) }}
+</div>
+
+<div class="grid-2">
+    <section class="card chart-card">
+        <h2>Marks distribution</h2>
+        <p class="section-description">Number of students in each 10-mark band of the final percentage.</p>
+        {{ chart("hist", {"type": "bar", "data": data.histogram, "seriesName": "Students", "labelName": "Marks band", "decimals": 0}) }}
+    </section>
+    <section class="card chart-card">
+        <h2>Grade distribution</h2>
+        <p class="section-description">Students per grade.</p>
+        {{ chart("grades", {"type": "bar", "data": data.grades, "seriesName": "Students", "labelName": "Grade", "decimals": 0}) }}
+    </section>
+</div>
+
+<div class="grid-2">
+    <section class="card chart-card">
+        <h2>Component-wise performance</h2>
+        <p class="section-description">Average score in each assessment as a percentage of its maximum — shows where the class struggles.</p>
+        {{ chart("components", {"type": "hbar", "data": data.components, "max": 100, "unit": "%", "seriesName": "Class average", "labelName": "Component", "decimals": 1, "empty": "No components yet."}) }}
+    </section>
+    <section class="card chart-card">
+        <h2>Attendance vs marks</h2>
+        <p class="section-description">Each dot is a student. Lines mark the attendance minimum and pass mark.</p>
+        {{ chart("scatter", {"type": "scatter", "data": data.scatter, "max": 100, "xMax": 100, "unit": "%", "xUnit": "%", "xName": "Attendance", "yName": "Final %", "xLabel": "Attendance %", "yLabel": "Final %", "labelName": "Roll no", "xRef": config.ATTENDANCE_THRESHOLD, "ref": {"value": 40, "label": "Pass"}, "decimals": 1, "empty": "No attendance recorded yet."}) }}
+    </section>
+</div>
+
+<div class="grid-2">
+    <section class="card chart-card">
+        <h2>Comparison with other sections</h2>
+        <p class="section-description">Average final % for the same course this term. Highlighted bar is this section.</p>
+        {{ chart("sections", {"type": "bar", "data": data.sections, "max": 100, "unit": "%", "seriesName": "Average", "labelName": "Section", "decimals": 1}) }}
+    </section>
+    <section class="card chart-card">
+        <h2>Previous years</h2>
+        <p class="section-description">Average final % whenever this course was published before.</p>
+        {{ chart("history", {"type": "line", "data": data.history, "max": 100, "unit": "%", "seriesName": "Average", "labelName": "Term", "decimals": 1, "empty": "No earlier published results for this course."}) }}
+    </section>
+</div>
+
+<section class="card">
+    <h2>Early-warning list</h2>
+    <p class="section-description">Students flagged by low attendance (below {{ config.ATTENDANCE_THRESHOLD }}%) and/or internal marks below 50%. The score (0–100) combines both.</p>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Roll no</th><th>Name</th><th class="num">Attendance</th><th class="num">Internal %</th><th class="num">Risk score</th><th>Level</th><th>Reasons</th></tr></thead>
+            <tbody>
+            {% for r in data.at_risk %}
+                <tr><td>{{ r.roll_no }}</td><td><a href="{{ url_for('analytics.student_detail', student_id=r.student.id) }}">{{ r.name }}</a></td>
+                <td class="num">{{ (r.attendance ~ '%') if r.attendance is not none else '—' }}</td><td class="num">{{ r.internal|num(1) }}</td>
+                <td class="num">{{ r.risk.score }}</td><td>{{ risk_badge(r.risk) }}</td><td class="small">{{ r.risk.reasons|join(', ') }}</td></tr>
+            {% else %}<tr><td colspan="7" class="empty">No students are currently at risk.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<div class="grid-2">
+    <section class="card">
+        <h2>Top 10</h2>
+        <div class="table-container"><table>
+            <thead><tr><th>#</th><th>Student</th><th class="num">Final %</th><th>Grade</th></tr></thead>
+            <tbody>{% for r in data.top %}<tr><td>{{ loop.index }}</td><td>{{ r.name }} <span class="small muted">{{ r.roll_no }}</span></td><td class="num">{{ r.percent|num(1) }}</td><td>{{ r.grade }}</td></tr>{% else %}<tr><td colspan="4" class="empty">—</td></tr>{% endfor %}</tbody>
+        </table></div>
+    </section>
+    <section class="card">
+        <h2>Needs most support</h2>
+        <div class="table-container"><table>
+            <thead><tr><th>Student</th><th class="num">Final %</th><th>Grade</th></tr></thead>
+            <tbody>{% for r in data.bottom %}<tr><td>{{ r.name }} <span class="small muted">{{ r.roll_no }}</span></td><td class="num">{{ r.percent|num(1) }}</td><td>{{ r.grade }}</td></tr>{% else %}<tr><td colspan="3" class="empty">Shown when the class has more than 10 students.</td></tr>{% endfor %}</tbody>
+        </table></div>
+    </section>
+</div>
+
+<section class="card">
+    <h2>Student feedback</h2>
+    {% if data.feedback %}
+        <p><strong>{{ data.feedback_avg|num(1) }} / 5</strong> from {{ data.feedback|length }} student(s).</p>
+        <ul class="list">{% for f in data.feedback if f.comment %}<li class="small">“{{ f.comment }}” <span class="meta">· {{ f.rating }}/5</span></li>{% endfor %}</ul>
+        <p class="small muted">Feedback is anonymous; names are never shown.</p>
+    {% else %}<p class="muted">No feedback yet.</p>{% endif %}
+</section>
+{% endblock %}

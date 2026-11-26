@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}Re-evaluation requests{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Re-evaluation requests</h1><p>Requests for your courses{% if current_user.is_hod %} and your department{% endif %}.</p></div></div>
+{% include "_reevaluation_list.html" %}
+{% endblock %}

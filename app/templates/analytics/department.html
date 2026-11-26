@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stat, chart, status_badge %}
+{% block title %}{{ department.code }} analytics{% endblock %}
+{% block content %}
+{% set s = data.summary %}
+<div class="page-header">
+    <div><h1>{{ department.name }}</h1><p>Department analytics · {{ term.name if term else 'All terms' }}</p></div>
+    <div class="page-actions">
+        <a class="btn btn-secondary" href="{{ url_for('analytics.department_export', department_id=department.id, term_id=term.id if term else None) }}">Export to Excel</a>
+        <button type="button" class="btn-secondary" data-print>Print / PDF</button>
+    </div>
+</div>
+
+<form method="GET" class="filters" action="{{ url_for('analytics.department', department_id=department.id) }}">
+    <div><label for="term_id">Term</label>
+        <select id="term_id" name="term_id" data-autosubmit><option value="">All terms</option>{% for t in terms %}<option value="{{ t.id }}" {% if term and t.id == term.id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></div>
+    {% if departments|length > 1 %}
+    <div><label for="dept-jump">Department</label>
+        <select id="dept-jump" disabled aria-describedby="dept-help"><option>{{ department.code }}</option></select>
+        <div id="dept-help" class="small">{% for d in departments if d.id != department.id %}<a href="{{ url_for('analytics.department', department_id=d.id, term_id=term.id if term else None) }}">{{ d.code }}</a>{{ ' · ' if not loop.last }}{% endfor %}</div></div>
+    {% endif %}
+</form>
+
+<div class="stats">
+    {{ stat("Pass rate", (s.pass_rate ~ "%") if s.pass_rate is not none else "—", "Approved & published results") }}
+    {{ stat("Average marks", (s.mean|num(1) ~ "%") if s.mean is not none else "—") }}
+    {{ stat("Students", data.students) }}
+    {{ stat("Teachers", data.teachers) }}
+    {{ stat("Active backlogs", data.backlogs) }}
+    {{ stat("Course offerings", data.offerings|length) }}
+</div>
+
+<div class="grid-2">
+    <section class="card chart-card">
+        <h2>Pass rate by term</h2>
+        <p class="section-description">Share of course results that are passes, term by term (all terms).</p>
+        {{ chart("trend", {"type": "line", "data": data.trend, "series": [{"key": "pass_rate", "name": "Pass rate"}], "max": 100, "unit": "%", "labelName": "Term", "decimals": 1, "empty": "No approved results yet."}) }}
+    </section>
+    <section class="card chart-card">
+        <h2>Grade distribution</h2>
+        <p class="section-description">All results in the selected period.</p>
+        {{ chart("grades", {"type": "bar", "data": data.grades, "seriesName": "Results", "labelName": "Grade", "decimals": 0}) }}
+    </section>
+</div>
+
+<div class="grid-2">
+    <section class="card chart-card">
+        <h2>Subject difficulty</h2>
+        <p class="section-description">Failure rate per course — the hardest subjects are at the top.</p>
+        {{ chart("difficulty", {"type": "hbar", "data": data.difficulty_chart, "max": 100, "unit": "%", "seriesName": "Failure rate", "labelName": "Course", "decimals": 1, "empty": "No approved results yet."}) }}
+    </section>
+    <section class="card chart-card">
+        <h2>Average CGPA by batch</h2>
+        <p class="section-description">Out of 10. Hover for student and backlog counts.</p>
+        {{ chart("batches", {"type": "hbar", "data": data.batch_chart, "max": 10, "seriesName": "Average CGPA", "labelName": "Batch", "decimals": 2, "empty": "No batches yet."}) }}
+    </section>
+</div>
+
+<section class="card chart-card">
+    <h2>Faculty-wise pass rate</h2>
+    <p class="section-description">Read together with subject difficulty — teachers of harder subjects naturally show lower pass rates. Use for support, not ranking.</p>
+    {{ chart("faculty", {"type": "hbar", "data": data.faculty, "max": 100, "unit": "%", "seriesName": "Pass rate", "labelName": "Teacher", "decimals": 1, "empty": "No approved results yet."}) }}
+</section>
+
+<section class="card">
+    <h2>Attendance heatmap</h2>
+    <p class="section-description">Average attendance by batch and month. Darker blue = higher attendance (scale 50%–100%).</p>
+    {% set hm = data.heatmap %}
+    {% if hm.rows %}
+    <div class="table-container heatmap">
+        <table>
+            <thead><tr><th>Batch</th>{% for c in hm.columns %}<th class="num">{{ c }}</th>{% endfor %}</tr></thead>
+            <tbody>
+            {% for r in hm.rows %}
+                <tr><td>{{ r }}</td>
+                {% for c in hm.columns %}{% set v = hm['values'].get(r ~ '|' ~ c) %}
+                    <td class="cell" {% if v is not none %}data-heat="{{ v }}" data-min="50" data-max="100"{% endif %}>{{ (v|num(0) ~ '%') if v is not none else '—' }}</td>
+                {% endfor %}</tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}<p class="muted">No attendance recorded in this period.</p>{% endif %}
+</section>
+
+<section class="card">
+    <h2>Courses</h2>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Course</th><th class="num">Failure rate</th><th class="num">Average %</th><th class="num">Results</th></tr></thead>
+            <tbody>{% for d in data.difficulty %}<tr><td>{{ d.label }} <span class="small muted">{{ d.name }}</span></td><td class="num">{{ d.fail_rate }}%</td><td class="num">{{ d.average|num(1) }}</td><td class="num">{{ d.count }}</td></tr>
+            {% else %}<tr><td colspan="4" class="empty">No approved results yet.</td></tr>{% endfor %}</tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

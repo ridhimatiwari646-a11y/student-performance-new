@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}{{ user.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div><div class="breadcrumb"><a href="{{ url_for('admin.students' if user.role == 'student' else 'admin.teachers') }}">{{ user.role|title }}s</a></div>
+    <h1>{{ user.name }}</h1>
+    <p>{{ user.email }} · last login {{ user.last_login_at|dt }}{% if user.totp_enabled %} · 2FA on{% endif %}</p></div>
+    {% if user.student %}<div class="page-actions"><a class="btn btn-secondary" href="{{ url_for('analytics.student_detail', student_id=user.student.id) }}">Student analytics</a></div>{% endif %}
+</div>
+<div class="grid-2">
+<section class="card">
+    <h2>Profile</h2>
+    <form method="POST">
+        {{ csrf_field() }}<input type="hidden" name="action" value="save">
+        <div class="form-grid">
+            <div><label for="name">Name</label><input id="name" name="name" value="{{ user.name }}" maxlength="100" required></div>
+            <div><label for="email">Email</label><input id="email" name="email" type="email" value="{{ user.email }}" maxlength="100" required></div>
+            {% if user.student %}{% set s = user.student %}
+            <div><label for="roll">Roll number</label><input id="roll" name="roll_no" value="{{ s.roll_no }}" maxlength="30"></div>
+            <div><label for="batch">Batch</label><select id="batch" name="batch_id"><option value="">—</option>{% for b in batches %}<option value="{{ b.id }}" {% if s.batch_id == b.id %}selected{% endif %}>{{ b.name }}</option>{% endfor %}</select></div>
+            <div><label for="dept">Department</label><select id="dept" name="department_id"><option value="">From batch</option>{% for d in departments %}<option value="{{ d.id }}" {% if s.department_id == d.id %}selected{% endif %}>{{ d.code }}</option>{% endfor %}</select></div>
+            <div><label for="sem">Semester</label><input id="sem" name="semester" type="number" min="1" max="12" value="{{ s.semester }}"></div>
+            <div><label for="phone">Phone</label><input id="phone" name="phone" value="{{ s.phone or '' }}" maxlength="20"></div>
+            <div><label for="gname">Guardian name</label><input id="gname" name="guardian_name" value="{{ s.guardian_name or '' }}" maxlength="100"></div>
+            <div><label for="gphone">Guardian phone</label><input id="gphone" name="guardian_phone" value="{{ s.guardian_phone or '' }}" maxlength="20"></div>
+            {% elif user.teacher %}{% set t = user.teacher %}
+            <div><label for="emp">Employee ID</label><input id="emp" name="employee_id" value="{{ t.employee_id }}" maxlength="30"></div>
+            <div><label for="dept">Department</label><select id="dept" name="department_id"><option value="">—</option>{% for d in departments %}<option value="{{ d.id }}" {% if t.department_id == d.id %}selected{% endif %}>{{ d.code }}</option>{% endfor %}</select></div>
+            <div><label for="des">Designation</label><input id="des" name="designation" value="{{ t.designation }}" maxlength="60"></div>
+            <div><label for="phone">Phone</label><input id="phone" name="phone" value="{{ t.phone or '' }}" maxlength="20"></div>
+            {% endif %}
+        </div>
+        <div class="form-actions"><button type="submit">Save changes</button></div>
+    </form>
+</section>
+<section class="card">
+    <h2>Account</h2>
+    <p class="small">Status: {% if user.is_active %}<span class="badge badge-good">Active</span>{% else %}<span class="badge badge-neutral">Inactive</span>{% endif %}
+       {% if user.is_locked() %}<span class="badge badge-bad">Locked until {{ user.locked_until|dt }}</span>{% endif %}</p>
+    {% if user.student %}<p class="small mt">CGPA {{ cgpa|num }} · {{ backlogs|length }} active backlog(s)</p>{% endif %}
+    <div class="form-actions">
+        <form method="POST" class="inline-form">{{ csrf_field() }}<input type="hidden" name="action" value="toggle"><button type="submit" class="btn-secondary">{{ 'Deactivate' if user.is_active else 'Activate' }}</button></form>
+        {% if user.is_locked() %}<form method="POST" class="inline-form">{{ csrf_field() }}<input type="hidden" name="action" value="unlock"><button type="submit" class="btn-secondary">Unlock</button></form>{% endif %}
+        <form method="POST" class="inline-form" data-confirm="Generate a new temporary password for {{ user.name }}?">{{ csrf_field() }}<input type="hidden" name="action" value="reset_password"><button type="submit" class="btn-secondary">Reset password</button></form>
+    </div>
+    <h3>Danger zone</h3>
+    <p class="small muted">Deactivating keeps all records. Deleting permanently removes the account{% if user.student %}, marks and attendance{% endif %} and cannot be undone.</p>
+    <form method="POST" class="mt" data-confirm="Permanently delete {{ user.name }}? This cannot be undone.">{{ csrf_field() }}<input type="hidden" name="action" value="delete"><button type="submit" class="danger">Delete permanently</button></form>
+</section>
+</div>
+<section class="card">
+    <h2>Change history</h2>
+    {% with recent=history %}{% include "admin/_audit_table.html" %}{% endwith %}
+</section>
+{% endblock %}

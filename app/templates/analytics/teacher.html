@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}My teaching analytics{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Teaching analytics</h1><p>All courses you teach. Open a course for detailed charts.</p></div></div>
+<section class="card">
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Term</th><th>Course</th><th>Status</th><th class="num">Students</th><th class="num">Mean %</th><th class="num">Pass rate</th><th class="num">Attendance</th><th class="num">At risk</th><th class="num">Feedback</th><th></th></tr></thead>
+            <tbody>
+            {% for r in rows %}{% set o = r.offering %}
+                <tr>
+                    <td>{{ o.term.name }}</td>
+                    <td>{{ o.course.course_code }} <span class="small muted">{{ o.batch.name if o.batch else '' }}</span></td>
+                    <td>{{ status_badge(o.marks_status) }}</td>
+                    <td class="num">{{ r.summary.count }}</td>
+                    <td class="num">{{ r.summary.mean|num(1) }}</td>
+                    <td class="num">{{ (r.summary.pass_rate ~ '%') if r.summary.pass_rate is not none else '—' }}</td>
+                    <td class="num">{{ (r.attendance ~ '%') if r.attendance is not none else '—' }}</td>
+                    <td class="num">{{ r.at_risk }}</td>
+                    <td class="num">{{ (r.feedback|num(1) ~ ' / 5') if r.feedback else '—' }}</td>
+                    <td><a href="{{ url_for('analytics.offering', offering_id=o.id) }}">Details</a></td>
+                </tr>
+            {% else %}<tr><td colspan="10" class="empty">No courses assigned yet.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="small muted mt">For draft courses, percentages are projections from marks entered so far.</p>
+</section>
+{% endblock %}

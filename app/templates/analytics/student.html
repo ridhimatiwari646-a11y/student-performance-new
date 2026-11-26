@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stat, chart %}
+{% block title %}Analytics · {{ student.user.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ 'My performance analytics' if self_view else student.user.name ~ ' — analytics' }}</h1>
+        <p>{{ student.roll_no }} · {{ student.batch.name if student.batch else '' }} · Semester {{ student.semester }}</p>
+    </div>
+    <div class="page-actions"><button type="button" class="btn-secondary" data-print>Print / save as PDF</button></div>
+</div>
+
+<div class="stats">
+    {{ stat("CGPA", data.cgpa|num, hero=True) }}
+    {{ stat("Rank in batch", (data.rank ~ " of " ~ data.cohort_size) if data.rank else "—", "By CGPA") }}
+    {{ stat("Percentile", (data.percentile|num(0) ~ "th") if data.percentile is not none else "—", "Higher is better") }}
+    {{ stat("Terms completed", data.terms|length) }}
+</div>
+
+<div class="grid-2">
+    <section class="card chart-card">
+        <h2>SGPA trend</h2>
+        <p class="section-description">Semester grade point average for each published term (out of 10).</p>
+        {{ chart("trend", {"type": "line", "data": data.trend, "max": 10, "seriesName": "SGPA", "labelName": "Term", "decimals": 2, "empty": "Appears after the first results are published."}) }}
+    </section>
+    <section class="card chart-card">
+        <h2>{{ 'You' if self_view else 'Student' }} vs class — latest term</h2>
+        <p class="section-description">Final percentage per course compared with the class average.</p>
+        {{ chart("compare", {"type": "grouped", "data": data.comparison, "max": 100, "unit": "%",
+             "series": [{"key": "you", "name": "You" if self_view else "Student"}, {"key": "average", "name": "Class average"}],
+             "labelName": "Course", "ref": {"value": 40, "label": "Pass 40%"}, "decimals": 1}) }}
+    </section>
+</div>
+
+<div class="grid-2">
+    <section class="card chart-card">
+        <h2>Strengths by subject — latest term</h2>
+        <p class="section-description">Highest to lowest final percentage.</p>
+        {{ chart("strengths", {"type": "hbar", "data": data.radar|sort(attribute="value", reverse=True), "max": 100, "unit": "%", "seriesName": "Final %", "labelName": "Course", "ref": {"value": 40}, "decimals": 1}) }}
+    </section>
+    <section class="card chart-card">
+        <h2>Attendance this term</h2>
+        <p class="section-description">Per course. The line marks the {{ data.threshold }}% minimum.</p>
+        {{ chart("attendance", {"type": "bar", "data": data.attendance_chart, "max": 100, "unit": "%", "seriesName": "Attendance", "labelName": "Course", "ref": {"value": data.threshold, "label": "Minimum " ~ data.threshold ~ "%"}, "decimals": 0}) }}
+    </section>
+</div>
+
+<section class="card">
+    <h2>What do {{ 'I' if self_view else 'they' }} need? — current term</h2>
+    <p class="section-description">Average percentage needed in the remaining assessments to reach each grade, based on internal marks entered so far.</p>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Course</th><th class="num">Attendance</th><th>Needed in remaining assessments for…</th></tr></thead>
+            <tbody>
+            {% for c in data.current %}
+                <tr>
+                    <td>{{ c.enrollment.offering.course.course_code }} <span class="small muted">{{ c.enrollment.offering.course.course_name }}</span></td>
+                    <td class="num">{% if c.attendance.percent is not none %}{{ c.attendance.percent }}%{% if c.low %} <span class="badge badge-bad">Low</span>{% endif %}{% else %}—{% endif %}</td>
+                    <td class="small">
+                        {% for t in c.targets %}
+                            {% if t.need <= 100 %}<span class="badge {{ 'badge-good' if t.need <= 60 else 'badge-warn' }}">{{ t.grade }}: {{ t.need|num(0) }}%</span>
+                            {% else %}<span class="badge badge-neutral" title="Not reachable">{{ t.grade }}: —</span>{% endif %}
+                        {% else %}<span class="muted">All assessments are complete.</span>{% endfor %}
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="3" class="empty">No courses this term.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <h2>Term-by-term summary</h2>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Term</th><th class="num">SGPA</th><th class="num">Credits</th><th class="num">Earned</th><th class="num">Courses failed</th></tr></thead>
+            <tbody>
+            {% for term, b in data.terms.items() %}
+                <tr><td>{{ term.name }}</td><td class="num">{{ b.sgpa|num }}</td><td class="num">{{ b.credits }}</td><td class="num">{{ b.earned }}</td><td class="num">{{ b.rows|rejectattr('passed')|list|length }}</td></tr>
+            {% else %}<tr><td colspan="5" class="empty">No published results yet.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="small muted mt">Privacy: class averages are anonymous. No other student's marks are shown.</p>
+</section>
+{% endblock %}

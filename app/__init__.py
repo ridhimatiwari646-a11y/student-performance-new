@@ -27,6 +27,8 @@ def create_app(config_name=None):
 
     _init_extensions(app)
     _register_blueprints(app)
+    _register_guards(app)
+    _register_template_helpers(app)
     _configure_logging(app)
     _register_security_headers(app)
 
@@ -77,17 +79,79 @@ def _enable_sqlite_foreign_keys(dbapi_connection, connection_record):
 
 
 def _register_blueprints(app):
+    from .account import bp as account_bp
     from .admin import bp as admin_bp
+    from .analytics import bp as analytics_bp
+    from .api import bp as api_bp
     from .auth import bp as auth_bp
+    from .hod import bp as hod_bp
     from .main import bp as main_bp
     from .student import bp as student_bp
     from .teacher import bp as teacher_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(account_bp, url_prefix="/account")
     app.register_blueprint(student_bp, url_prefix="/student")
     app.register_blueprint(teacher_bp, url_prefix="/teacher")
+    app.register_blueprint(hod_bp, url_prefix="/hod")
     app.register_blueprint(admin_bp, url_prefix="/admin")
+    app.register_blueprint(analytics_bp, url_prefix="/analytics")
+    app.register_blueprint(api_bp, url_prefix="/api/v1")
+
+
+ALWAYS_ALLOWED = {"static", "auth.logout", "account.change_password",
+                  "account.two_factor", "main.healthz", "api.health"}
+
+
+def _register_guards(app):
+    from flask import flash, redirect, request, url_for
+    from flask_login import current_user
+
+    @app.before_request
+    def enforce_account_requirements():
+        if not current_user.is_authenticated or request.endpoint in ALWAYS_ALLOWED:
+            return None
+        if current_user.must_change_password:
+            flash("Please set a new password before continuing.", "error")
+            return redirect(url_for("account.change_password"))
+        if (app.config.get("REQUIRE_2FA_FOR_ADMINS") and current_user.is_admin
+                and not current_user.totp_enabled):
+            flash("Administrators must turn on two-factor authentication.", "error")
+            return redirect(url_for("account.two_factor"))
+        return None
+
+
+def _register_template_helpers(app):
+    from flask_login import current_user
+
+    from .navigation import nav_for
+
+    @app.context_processor
+    def inject_globals():
+        nav, unread = [], 0
+        if current_user.is_authenticated:
+            nav = nav_for(current_user)
+            unread = current_user.unread_notifications
+        return {"nav": nav, "unread_count": unread,
+                "institution": app.config["INSTITUTION_NAME"]}
+
+    @app.template_filter("dt")
+    def format_datetime(value, fmt="%d %b %Y, %H:%M"):
+        return value.strftime(fmt) if value else "—"
+
+    @app.template_filter("d")
+    def format_date(value, fmt="%d %b %Y"):
+        return value.strftime(fmt) if value else "—"
+
+    @app.template_filter("num")
+    def format_number(value, digits=2):
+        if value is None or value == "":
+            return "—"
+        try:
+            return f"{float(value):.{digits}f}"
+        except (TypeError, ValueError):
+            return value
 
 
 def _configure_logging(app):

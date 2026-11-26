@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}Two-factor authentication{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Two-factor authentication</h1><p>Use an authenticator app such as Google Authenticator, Microsoft Authenticator or Authy.</p></div></div>
+<section class="card">
+{% if current_user.totp_enabled %}
+    <p><span class="badge badge-good">On</span> Two-factor authentication protects your account.</p>
+    <h3>Turn off</h3>
+    <form method="POST" class="form-row">
+        {{ csrf_field() }}
+        <input type="hidden" name="action" value="disable">
+        <div><label for="password">Confirm your password</label><input type="password" id="password" name="password" required></div>
+        <div><button type="submit" class="danger">Turn off 2FA</button></div>
+    </form>
+{% elif secret %}
+    <ol class="small">
+        <li>In your authenticator app, choose <strong>Add account → Enter a setup key</strong>.</li>
+        <li>Account name: <strong>{{ current_user.email }}</strong>. Key type: time-based.</li>
+        <li>Enter this key:</li>
+    </ol>
+    <p class="secret mt">{{ pretty_secret }}</p>
+    <details class="disclosure"><summary>Setup link (for apps that accept otpauth links)</summary><code>{{ uri }}</code></details>
+    <form method="POST" class="form-row mt">
+        {{ csrf_field() }}
+        <input type="hidden" name="action" value="confirm">
+        <div><label for="code">6-digit code from the app</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required autofocus></div>
+        <div><button type="submit">Confirm and turn on</button></div>
+    </form>
+{% else %}
+    <p><span class="badge badge-warn">Off</span> After your password, you'll also enter a 6-digit code from your phone.</p>
+    <form method="POST" class="mt">
+        {{ csrf_field() }}
+        <input type="hidden" name="action" value="start">
+        <button type="submit">Set up two-factor authentication</button>
+    </form>
+{% endif %}
+</section>
+{% endblock %}

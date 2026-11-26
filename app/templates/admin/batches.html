@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}Batches{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Batches & sections</h1><p>Promote a batch at the end of each term to move every student to the next semester.</p></div></div>
+<section class="card">
+    <h2>Add batch</h2>
+    <form method="POST">
+        {{ csrf_field() }}
+        <div class="form-grid">
+            <div><label for="program_id">Program</label><select id="program_id" name="program_id" required><option value="">Choose…</option>{% for p in programs %}<option value="{{ p.id }}">{{ p.code }} — {{ p.name }}</option>{% endfor %}</select></div>
+            <div><label for="admission_year">Admission year</label><input id="admission_year" name="admission_year" type="number" min="1990" max="2100" value="{{ this_year }}" required></div>
+            <div><label for="section">Section</label><input id="section" name="section" value="A" maxlength="10"></div>
+            <div><label for="current_semester">Current semester</label><input id="current_semester" name="current_semester" type="number" min="1" max="12" value="1"></div>
+            <div><label for="name">Name (optional)</label><input id="name" name="name" placeholder="Auto: BTCSE 2026-30 A" maxlength="100"></div>
+        </div>
+        <div class="form-actions"><button type="submit">Add batch</button></div>
+    </form>
+</section>
+<section class="card">
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Batch</th><th>Program</th><th class="num">Semester</th><th class="num">Students</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            {% for b in batches %}
+                <tr>
+                    <td>{{ b.name }}</td><td>{{ b.program.code }}</td><td class="num">{{ b.current_semester }} / {{ b.program.total_semesters }}</td><td class="num">{{ b.students|length }}</td>
+                    <td>{% if b.is_active %}<span class="badge badge-good">Active</span>{% else %}<span class="badge badge-neutral">Inactive</span>{% endif %}</td>
+                    <td class="nowrap">
+                        {% if b.is_active %}
+                        <form method="POST" action="{{ url_for('admin.promote_batch', batch_id=b.id) }}" class="inline-form" data-confirm="Promote {{ b.name }} to the next semester?">{{ csrf_field() }}<button type="submit" class="btn-small">Promote</button></form>
+                        {% endif %}
+                        <form method="POST" action="{{ url_for('admin.toggle_batch', batch_id=b.id) }}" class="inline-form">{{ csrf_field() }}<button type="submit" class="btn-small btn-secondary">{{ 'Deactivate' if b.is_active else 'Activate' }}</button></form>
+                        <a class="small" href="{{ url_for('admin.students', batch_id=b.id) }}">Students</a>
+                    </td>
+                </tr>
+            {% else %}<tr><td colspan="6" class="empty">No batches yet.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

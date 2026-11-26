@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}Register · {{ offering.course.course_code }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <div class="breadcrumb"><a href="{{ url_for('teacher.attendance', offering_id=offering.id) }}">Attendance</a> / {{ session.held_on|d }}</div>
+        <h1>Register for {{ session.held_on|d }}</h1>
+        <p>{{ offering.label }} · period {{ session.period }}</p>
+    </div>
+</div>
+<form method="POST">
+    {{ csrf_field() }}
+    <section class="card">
+        <div class="card-header">
+            <div class="form-row">
+                <div><label for="topic">Topic</label><input id="topic" name="topic" value="{{ session.topic or '' }}" maxlength="200"></div>
+            </div>
+            <div class="page-actions">
+                <button type="button" class="btn-secondary btn-small" data-set-all="present">All present</button>
+                <button type="button" class="btn-secondary btn-small" data-set-all="absent">All absent</button>
+            </div>
+        </div>
+        <div class="table-container">
+            <table>
+                <thead><tr><th>Roll no</th><th>Name</th><th>Present</th><th>Absent</th><th>Late</th><th>Excused</th></tr></thead>
+                <tbody>
+                {% for e in students %}{% set current = records[e.id].status if e.id in records else 'present' %}
+                    <tr>
+                        <td>{{ e.student.roll_no }}</td><td>{{ e.student.user.name }}</td>
+                        {% for status in ['present', 'absent', 'late', 'excused'] %}
+                        <td><input type="radio" name="s-{{ e.id }}" value="{{ status }}" {% if current == status %}checked{% endif %} aria-label="{{ e.student.roll_no }} {{ status }}"></td>
+                        {% endfor %}
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="form-actions">
+            <button type="submit">Save attendance</button>
+            <button type="submit" name="delete" value="1" class="danger" data-confirm="Delete this class and its attendance records?">Delete class</button>
+        </div>
+    </section>
+</form>
+{% endblock %}

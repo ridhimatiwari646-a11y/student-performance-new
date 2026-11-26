@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, attendance_cell %}
+{% block title %}Attendance · {{ offering.course.course_code }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <div class="breadcrumb"><a href="{{ url_for('teacher.offering', offering_id=offering.id) }}">{{ offering.course.course_code }}</a> / Attendance</div>
+        <h1>Attendance</h1>
+        <p>{{ offering.label }} · {{ sessions|length }} classes recorded</p>
+    </div>
+</div>
+
+<section class="card">
+    <h2>Take attendance</h2>
+    <form method="POST" class="form-row">
+        {{ csrf_field() }}
+        <div><label for="held_on">Date</label><input type="date" id="held_on" name="held_on" value="{{ today }}" max="{{ today }}" required></div>
+        <div><label for="period">Period</label><input id="period" name="period" value="1" maxlength="20"></div>
+        <div><label for="topic">Topic (optional)</label><input id="topic" name="topic" maxlength="200"></div>
+        <div><button type="submit">Start register</button></div>
+    </form>
+</section>
+
+<div class="grid-2">
+<section class="card">
+    <h2>Student summary</h2>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Student</th><th class="num">P</th><th class="num">A</th><th class="num">L</th><th>Attendance</th></tr></thead>
+            <tbody>
+            {% for e in students %}{% set s = summary[e.id] %}
+                <tr>
+                    <td>{{ e.student.roll_no }}<br><span class="small muted">{{ e.student.user.name }}</span></td>
+                    <td class="num">{{ s.present }}</td><td class="num">{{ s.absent }}</td><td class="num">{{ s.late }}</td>
+                    <td>{{ attendance_cell(s, threshold) }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+<section class="card">
+    <h2>Classes</h2>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Date</th><th>Period</th><th>Topic</th><th class="num">Present %</th><th></th></tr></thead>
+            <tbody>
+            {% for s in sessions %}
+                <tr>
+                    <td class="nowrap">{{ s.held_on|d }}</td><td>{{ s.period }}</td><td>{{ s.topic or '—' }}</td>
+                    <td class="num">{{ session_percent(s)|num(0) }}</td>
+                    <td><a href="{{ url_for('teacher.mark_attendance', offering_id=offering.id, session_id=s.id) }}">Edit</a></td>
+                </tr>
+            {% else %}
+                <tr><td colspan="5" class="empty">No classes recorded yet.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+</div>
+{% endblock %}

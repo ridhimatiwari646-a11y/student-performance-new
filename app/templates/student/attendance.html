@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stat, attendance_cell %}
+{% block title %}Attendance{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div><h1>Attendance</h1><p>{{ term.name if term else 'Current term' }} · minimum required {{ threshold }}%</p></div>
+</div>
+<div class="stats">
+    {{ stat("Overall", (overall.percent ~ "%") if overall.percent is not none else "—") }}
+    {{ stat("Classes held", overall.sessions) }}
+    {{ stat("Present", overall.present) }}
+    {{ stat("Absent", overall.absent) }}
+</div>
+<section class="card">
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Course</th><th class="num">Held</th><th class="num">Present</th><th class="num">Late</th><th class="num">Absent</th><th class="num">Excused</th><th>Attendance</th><th>Status</th></tr></thead>
+            <tbody>
+            {% for row in rows %}
+                <tr>
+                    <td><a href="{{ url_for('student.course', enrollment_id=row.enrollment.id) }}">{{ row.enrollment.offering.course.course_code }}</a> <span class="small muted">{{ row.enrollment.offering.course.course_name }}</span></td>
+                    <td class="num">{{ row.summary.sessions }}</td>
+                    <td class="num">{{ row.summary.present }}</td>
+                    <td class="num">{{ row.summary.late }}</td>
+                    <td class="num">{{ row.summary.absent }}</td>
+                    <td class="num">{{ row.summary.excused }}</td>
+                    <td>{{ attendance_cell(row.summary, threshold) }}</td>
+                    <td>{% if row.summary.percent is none %}<span class="muted">—</span>{% elif row.low %}<span class="badge badge-bad">Below {{ threshold }}%</span>{% else %}<span class="badge badge-good">OK</span>{% endif %}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="8" class="empty">No courses this term.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

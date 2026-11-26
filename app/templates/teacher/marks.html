@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, status_badge %}
+{% block title %}Marks · {{ offering.course.course_code }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <div class="breadcrumb"><a href="{{ url_for('teacher.offering', offering_id=offering.id) }}">{{ offering.course.course_code }}</a> / Marks</div>
+        <h1>Marks entry</h1>
+        <p>{{ offering.label }} · {{ status_badge(offering.marks_status) }}</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-secondary" href="{{ url_for('teacher.marks_template', offering_id=offering.id) }}">Download Excel sheet</a>
+    </div>
+</div>
+
+{% if not components %}
+    <div class="notice">Set up the assessment components first on the <a href="{{ url_for('teacher.offering', offering_id=offering.id) }}">course page</a>.</div>
+{% else %}
+{% if not can_edit %}<div class="notice">Marks are locked ({{ offering.marks_status }}). Ask your HOD to return them if a correction is needed.</div>{% endif %}
+
+{% if can_edit %}
+<section class="card">
+    <h2>Bulk upload from Excel</h2>
+    <p class="section-description">Download the sheet above, fill the component columns (type AB for absent), then upload it. If any row has an error, nothing is saved.</p>
+    <form method="POST" action="{{ url_for('teacher.marks_upload', offering_id=offering.id) }}" enctype="multipart/form-data" class="form-row">
+        {{ csrf_field() }}
+        <div><input type="file" name="file" accept=".xlsx,.csv" required aria-label="Marks file"></div>
+        <div><button type="submit" class="btn-secondary">Upload marks</button></div>
+    </form>
+</section>
+{% endif %}
+
+<form method="POST">
+    {{ csrf_field() }}
+    <section class="card">
+        <div class="card-header">
+            <h2>Marks grid</h2>
+            {% if can_edit %}<button type="submit">Save marks</button>{% endif %}
+        </div>
+        <div class="table-container marks-grid">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="sticky-col">Student</th>
+                        {% for c in components %}<th class="num">{{ c.name }}<br><span class="muted">/{{ c.max_marks|num(0) }} · {{ c.weightage|num(0) }}%</span></th>{% endfor %}
+                        <th class="num">Total %</th><th>Grade</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for e in enrollments %}
+                    <tr>
+                        <td class="sticky-col"><strong>{{ e.student.roll_no }}</strong><br><span class="small muted">{{ e.student.user.name }}</span></td>
+                        {% for c in components %}
+                            {% set cell = matrix.get(e.id, {}).get(c.id) %}
+                            <td class="num">
+                                {% if can_edit %}
+                                <input type="number" id="m-{{ e.id }}-{{ c.id }}" name="m-{{ e.id }}-{{ c.id }}" min="0" max="{{ c.max_marks }}" step="0.01"
+                                       value="{{ cell.marks|num if cell and cell.marks is not none else '' }}" aria-label="{{ e.student.roll_no }} {{ c.name }}">
+                                <label class="absent"><input type="checkbox" name="a-{{ e.id }}-{{ c.id }}" data-absent-for="m-{{ e.id }}-{{ c.id }}" {% if cell and cell.is_absent %}checked{% endif %}> AB</label>
+                                {% else %}
+                                    {% if cell and cell.is_absent %}<span class="badge badge-bad">AB</span>{% elif cell and cell.marks is not none %}{{ cell.marks|num }}{% else %}<span class="muted">—</span>{% endif %}
+                                {% endif %}
+                            </td>
+                        {% endfor %}
+                        <td class="num"><strong>{{ live[e.id].percent|num(1) }}</strong></td>
+                        <td>{{ live[e.id].grade }}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="{{ components|length + 3 }}" class="empty">No students enrolled.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if can_edit and enrollments %}<div class="form-actions"><button type="submit">Save marks</button><span class="small muted">Totals update after saving. Empty boxes count as zero in the projection.</span></div>{% endif %}
+    </section>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,33 @@
+{% from "_macros.html" import csrf_field %}
+{% for r in requests %}
+{% set e = r.enrollment %}
+<section class="card">
+    <div class="card-header">
+        <h2>{{ e.offering.course.course_code }} · {{ e.student.user.name }} ({{ e.student.roll_no }})</h2>
+        <span class="badge badge-{{ {'pending': 'warn', 'approved': 'info', 'rejected': 'bad', 'completed': 'good'}[r.status] }}">{{ r.status|title }}</span>
+    </div>
+    <p class="small muted">{{ e.offering.term.name }} · current result {{ e.final_percent|num }}% ({{ e.grade }}) · requested {{ r.created_at|dt }}</p>
+    <p class="mt">{{ r.reason }}</p>
+    {% if r.response %}<div class="notice mt"><strong>Response{% if r.resolved_by %} by {{ r.resolved_by.name }}{% endif %}:</strong> {{ r.response }}</div>{% endif %}
+    {% if r.status == 'pending' %}
+    <form method="POST" action="{{ url_for('teacher.respond_reevaluation', request_id=r.id) }}" class="mt">
+        {{ csrf_field() }}
+        <div class="form-grid">
+            <div><label for="st-{{ r.id }}">Outcome</label>
+                <select id="st-{{ r.id }}" name="status" required>
+                    <option value="">Choose…</option>
+                    <option value="approved">Approved — marks will be corrected</option>
+                    <option value="completed">Completed — re-checked, no change</option>
+                    <option value="rejected">Rejected</option>
+                </select></div>
+        </div>
+        <label for="resp-{{ r.id }}">Response to the student</label>
+        <textarea id="resp-{{ r.id }}" name="response" maxlength="2000" required></textarea>
+        <div class="form-actions"><button type="submit">Send response</button>
+        <span class="small muted">If marks change, the exam cell reopens the course, the teacher corrects marks, and results are re-published.</span></div>
+    </form>
+    {% endif %}
+</section>
+{% else %}
+<section class="card"><p class="muted">No re-evaluation requests.</p></section>
+{% endfor %}

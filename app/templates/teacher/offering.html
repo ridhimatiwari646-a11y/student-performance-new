@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stat, status_badge, csrf_field, risk_badge, result_badge %}
+{% block title %}{{ offering.course.course_code }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <div class="breadcrumb"><a href="{{ url_for('teacher.dashboard') if current_user.role == 'teacher' else url_for('admin.offerings') }}">Courses</a> / {{ offering.term.name }}</div>
+        <h1>{{ offering.course.course_code }} · {{ offering.course.course_name }}</h1>
+        <p>{{ offering.batch.name if offering.batch else 'Open enrolment' }} · {{ offering.course.credits }} credits · {{ offering.teacher.user.name if offering.teacher else 'No teacher assigned' }} · {{ status_badge(offering.marks_status) }}</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn" href="{{ url_for('teacher.marks', offering_id=offering.id) }}">{{ 'Enter marks' if can_edit else 'View marks' }}</a>
+        <a class="btn btn-secondary" href="{{ url_for('teacher.attendance', offering_id=offering.id) }}">Attendance</a>
+        <a class="btn btn-secondary" href="{{ url_for('analytics.offering', offering_id=offering.id) }}">Analytics</a>
+    </div>
+</div>
+
+{% if offering.review_note %}<div class="notice notice-warn"><strong>Review note:</strong> {{ offering.review_note }}</div>{% endif %}
+
+<div class="stats">
+    {{ stat("Students", offering.enrollments|length) }}
+    {{ stat("Marks entered", filled ~ " / " ~ expected) }}
+    {{ stat("Weightage total", weightage_total|num(0) ~ "%", "Must be 100% to submit") }}
+    {{ stat("At-risk students", rows|selectattr('risk.level', 'equalto', 'high')|list|length) }}
+</div>
+
+<div class="grid-2">
+<section class="card">
+    <div class="card-header"><h2>Assessment plan</h2>{% if weightage_total != 100 %}<span class="badge badge-warn">Total {{ weightage_total|num(0) }}%</span>{% else %}<span class="badge badge-good">Total 100%</span>{% endif %}</div>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Component</th><th>Type</th><th class="num">Max marks</th><th class="num">Weightage %</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
+            <tbody>
+            {% for c in offering.components %}
+                {% if can_edit %}
+                <tr>
+                    <td colspan="5">
+                        <form method="POST" action="{{ url_for('teacher.update_component', offering_id=offering.id, component_id=c.id) }}" class="form-row">
+                            {{ csrf_field() }}
+                            <div><input name="name" value="{{ c.name }}" maxlength="60" aria-label="Name" required></div>
+                            <div><select name="kind" aria-label="Type">{% for k in kinds %}<option value="{{ k }}" {% if c.kind == k %}selected{% endif %}>{{ k|title }}</option>{% endfor %}</select></div>
+                            <div><input name="max_marks" type="number" step="0.5" min="1" value="{{ c.max_marks|num(0) }}" aria-label="Max marks" required></div>
+                            <div><input name="weightage" type="number" step="0.5" min="0" max="100" value="{{ c.weightage|num(0) }}" aria-label="Weightage" required></div>
+                            <div class="nowrap"><button type="submit" class="btn-small">Save</button>
+                            <button type="submit" name="delete" value="1" class="btn-small danger" data-confirm="Delete {{ c.name }} and all marks entered for it?">Delete</button></div>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td>{{ c.name }}</td><td>{{ c.kind|title }}</td><td class="num">{{ c.max_marks|num(0) }}</td><td class="num">{{ c.weightage|num(0) }}</td></tr>
+                {% endif %}
+            {% else %}
+                <tr><td colspan="5" class="empty">No components yet.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if can_edit %}
+    <details class="disclosure" {% if not offering.components %}open{% endif %}>
+        <summary>Add a component</summary>
+        <form method="POST" action="{{ url_for('teacher.add_component', offering_id=offering.id) }}">
+            {{ csrf_field() }}
+            <div class="form-grid">
+                <div><label for="c-name">Name</label><input id="c-name" name="name" placeholder="e.g. Mid-term exam" maxlength="60" required></div>
+                <div><label for="c-kind">Type</label><select id="c-kind" name="kind">{% for k in kinds %}<option value="{{ k }}">{{ k|title }}</option>{% endfor %}</select></div>
+                <div><label for="c-max">Maximum marks</label><input id="c-max" name="max_marks" type="number" step="0.5" min="1" required></div>
+                <div><label for="c-weight">Weightage %</label><input id="c-weight" name="weightage" type="number" step="0.5" min="0" max="100" required></div>
+            </div>
+            <div class="form-actions"><button type="submit">Add component</button></div>
+        </form>
+        {% if not offering.components %}
+        <form method="POST" action="{{ url_for('teacher.standard_components', offering_id=offering.id) }}" class="mt">
+            {{ csrf_field() }}
+            <p class="small muted">Or start from the standard plan: {% for n, k, m, w in standard %}{{ n }} {{ w }}%{{ ", " if not loop.last }}{% endfor %}.</p>
+            <button type="submit" class="btn-secondary btn-small">Use standard plan</button>
+        </form>
+        {% endif %}
+    </details>
+    {% endif %}
+</section>
+
+<section class="card">
+    <h2>Workflow</h2>
+    <ol class="small" >
+        <li><strong>Draft</strong> — set up components and enter marks.</li>
+        <li><strong>Submitted</strong> — marks lock; your HOD reviews them.</li>
+        <li><strong>Approved</strong> — grades are calculated.</li>
+        <li><strong>Published</strong> — the examination cell releases results to students.</li>
+    </ol>
+    {% if can_edit and is_owner or (can_edit and current_user.is_admin) %}
+    <form method="POST" action="{{ url_for('teacher.submit_marks', offering_id=offering.id) }}" class="mt"
+          data-confirm="Submit marks for approval? You won't be able to edit them unless they are returned.">
+        {{ csrf_field() }}
+        <button type="submit">Submit marks for approval</button>
+    </form>
+    {% endif %}
+
+    {% if is_owner or current_user.is_admin %}
+    <h3>Post an announcement to this class</h3>
+    <form method="POST" action="{{ url_for('teacher.announce', offering_id=offering.id) }}">
+        {{ csrf_field() }}
+        <label for="a-title">Title</label><input id="a-title" name="title" maxlength="150" required>
+        <label for="a-body">Message</label><textarea id="a-body" name="body" maxlength="5000" required></textarea>
+        <div class="form-actions"><button type="submit" class="btn-secondary">Post to students</button></div>
+    </form>
+    {% endif %}
+    {% for a in announcements[:3] %}
+        <p class="small mt"><strong>{{ a.title }}</strong> <span class="muted">· {{ a.created_at|dt }}</span></p>
+    {% endfor %}
+</section>
+</div>
+
+<section class="card">
+    <h2>Class roster</h2>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Roll no</th><th>Name</th><th class="num">Internal %</th><th class="num">{{ 'Final %' if offering.marks_status in ('approved','published') else 'Projected %' }}</th><th>Grade</th><th class="num">Attendance</th><th>Early warning</th></tr></thead>
+            <tbody>
+            {% for r in rows %}
+                <tr>
+                    <td>{{ r.roll_no }}</td>
+                    <td><a href="{{ url_for('analytics.student_detail', student_id=r.student.id) }}">{{ r.name }}</a></td>
+                    <td class="num">{{ r.internal|num(1) }}</td>
+                    <td class="num">{{ r.percent|num(1) }}</td>
+                    <td>{{ r.grade }}</td>
+                    <td class="num">{{ (r.attendance ~ '%') if r.attendance is not none else '—' }}</td>
+                    <td>{{ risk_badge(r.risk) }}{% if r.risk.reasons %} <span class="small muted">{{ r.risk.reasons|join(', ') }}</span>{% endif %}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="7" class="empty">No students enrolled.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

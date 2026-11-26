@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, status_badge %}
+{% block title %}{{ course.course_code }}{% endblock %}
+{% block content %}
+<div class="page-header"><div><div class="breadcrumb"><a href="{{ url_for('admin.courses') }}">Courses</a></div><h1>{{ course.course_code }} · {{ course.course_name }}</h1></div></div>
+<section class="card">
+    <form method="POST">
+        {{ csrf_field() }}
+        {% include "admin/_course_fields.html" %}
+        <div class="form-actions">
+            <button type="submit">Save</button>
+            <button type="submit" name="delete" value="1" class="danger" data-confirm="Delete {{ course.course_code }}? This is only allowed when no marks exist.">Delete course</button>
+        </div>
+    </form>
+</section>
+<section class="card">
+    <h2>Offerings</h2>
+    <div class="table-container"><table>
+        <thead><tr><th>Term</th><th>Batch</th><th>Teacher</th><th class="num">Students</th><th>Status</th></tr></thead>
+        <tbody>{% for o in course.offerings %}<tr><td>{{ o.term.name }}</td><td>{{ o.batch.name if o.batch else 'Open' }}</td><td>{{ o.teacher.user.name if o.teacher else '—' }}</td><td class="num">{{ o.enrollments|length }}</td><td><a href="{{ url_for('admin.manage_offering', offering_id=o.id) }}">{{ status_badge(o.marks_status) }}</a></td></tr>
+        {% else %}<tr><td colspan="5" class="empty">Not offered yet.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+{% endblock %}

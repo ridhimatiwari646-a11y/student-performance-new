@@ -1,100 +1,78 @@
 {% extends "base.html" %}
-{% block title %}Student Dashboard{% endblock %}
-{% block header_subtitle %}Student Dashboard{% endblock %}
-
+{% from "_macros.html" import stat, chart, attendance_cell, status_badge %}
+{% block title %}Student dashboard{% endblock %}
 {% block content %}
-        <section class="welcome-section">
-            <h1>Welcome, {{ user.name }}!</h1>
-            <p>Your academic overview</p>
-        </section>
+<div class="page-header">
+    <div>
+        <h1>Welcome, {{ student.user.name.split()[0] }}</h1>
+        <p>{{ student.roll_no }} · {{ student.batch.name if student.batch else (student.department.name if student.department else '') }} · Semester {{ student.semester }}{% if term %} · {{ term.name }}{% endif %}</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-secondary" href="{{ url_for('student.results_page') }}">All results</a>
+        <a class="btn" href="{{ url_for('analytics.student_view') }}">My analytics</a>
+    </div>
+</div>
 
-        <section class="information-card">
-            <h2>Student Information</h2>
-            <div class="information-grid">
-                <p><strong>Name:</strong> {{ user.name }}</p>
-                <p><strong>Roll No:</strong> {{ student.roll_no }}</p>
-                <p><strong>Email:</strong> {{ user.email }}</p>
-                <p><strong>Department:</strong> {{ student.department }}</p>
-                <p><strong>Semester:</strong> {{ student.semester }}</p>
-            </div>
-        </section>
+<div class="stats">
+    {{ stat("CGPA", cgpa|num, "Across all published results") }}
+    {{ stat("Last SGPA", last_sgpa|num if last_sgpa is not none else "—") }}
+    {{ stat("Attendance this term", (overall_attendance.percent ~ "%") if overall_attendance.percent is not none else "—", "Minimum required " ~ threshold ~ "%") }}
+    {{ stat("Credits earned", credits) }}
+    {{ stat("Active backlogs", backlogs|length, "Courses to clear" if backlogs else "None") }}
+</div>
 
-        <section class="statistics-grid">
-            <div class="stat-card">
-                <p>Overall Percentage</p>
-                <h2>{{ percentage }}%</h2>
-            </div>
-            <div class="stat-card">
-                <p>SGPA</p>
-                <h2>{{ sgpa }}</h2>
-            </div>
-            <div class="stat-card">
-                <p>Courses</p>
-                <h2>{{ records|length }}</h2>
-            </div>
-        </section>
+{% for row in current_rows if row.low %}
+    {% if loop.first %}<div class="notice notice-warn"><strong>Attendance warning:</strong> you are below {{ threshold }}% in
+    {% endif %}{{ row.enrollment.offering.course.course_code }}{{ ", " if not loop.last }}{% if loop.last %}. Attend regularly to stay eligible for exams.</div>{% endif %}
+{% endfor %}
 
-        <section class="content-card">
-            <h2>Academic Performance</h2>
-            <div class="table-container">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Course Code</th>
-                            <th>Course Name</th>
-                            <th>Credits</th>
-                            <th>Marks</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for row in records %}
-                        <tr>
-                            <td>{{ row.course_code }}</td>
-                            <td>{{ row.course_name }}</td>
-                            <td>{{ row.credits }}</td>
-                            <td>{{ row.marks }}/100</td>
-                            <td>
-                                {% if row.passed %}
-                                    <span class="status-badge passed">Passed</span>
-                                {% else %}
-                                    <span class="status-badge pending">Below Passing Marks</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% else %}
-                        <tr>
-                            <td colspan="5" class="empty-message">No courses available.</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </section>
+<div class="grid-2">
+    <section class="card">
+        <div class="card-header"><h2>This term's courses</h2></div>
+        {% if current_rows %}
+        <div class="table-container">
+            <table>
+                <thead><tr><th>Course</th><th class="num">Credits</th><th>Attendance</th><th>Results</th></tr></thead>
+                <tbody>
+                {% for row in current_rows %}
+                    {% set o = row.enrollment.offering %}
+                    <tr>
+                        <td><a href="{{ url_for('student.course', enrollment_id=row.enrollment.id) }}">{{ o.course.course_code }}</a><br><span class="small muted">{{ o.course.course_name }}</span></td>
+                        <td class="num">{{ o.course.credits }}</td>
+                        <td>{{ attendance_cell(row.attendance, threshold) }}</td>
+                        <td>{% if o.is_published %}<span class="badge badge-good">{{ row.enrollment.grade }}</span>{% else %}<span class="badge badge-neutral">In progress</span>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}<p class="muted">You are not enrolled in any course this term yet.</p>{% endif %}
+    </section>
 
-        <section class="content-card">
-            <h2>Academic Summary</h2>
-            <p class="summary-text">
-                Your current academic overview is based on the marks
-                and credits recorded in the system.
-            </p>
-            <div class="summary-grid">
-                <div class="summary-item">
-                    <h3>{{ records|length }}</h3>
-                    <p>Courses Evaluated</p>
-                </div>
-                <div class="summary-item">
-                    <h3>{{ percentage }}%</h3>
-                    <p>Average Performance</p>
-                </div>
-                <div class="summary-item">
-                    <h3>{{ sgpa }}</h3>
-                    <p>Estimated SGPA</p>
-                </div>
-            </div>
-            <p class="disclaimer">
-                Note: SGPA is calculated using the simplified grading
-                formula implemented in this project.
-            </p>
-        </section>
+    <section class="card">
+        <h2>SGPA by term</h2>
+        {{ chart("sgpa", {"type": "line", "data": trend, "max": 10, "seriesName": "SGPA", "labelName": "Term", "decimals": 2, "empty": "Your SGPA trend appears once results are published."}) }}
+    </section>
+</div>
+
+<div class="grid-2">
+    <section class="card">
+        <h2>Announcements</h2>
+        <ul class="list">
+        {% for a in announcements %}
+            <li><strong>{{ a.title }}</strong> <span class="meta">· {{ a.offering.course.course_code if a.offering else (a.department.code if a.department else 'College') }} · {{ a.created_at|dt }}</span><br><span class="small">{{ a.body }}</span></li>
+        {% else %}
+            <li class="muted">No announcements.</li>
+        {% endfor %}
+        </ul>
+    </section>
+    <section class="card">
+        <h2>Backlogs</h2>
+        {% if backlogs %}
+        <ul class="list">
+            {% for e in backlogs %}<li><strong>{{ e.offering.course.course_code }}</strong> {{ e.offering.course.course_name }} <span class="meta">· {{ e.offering.term.name }} · {{ e.final_percent|num }}%</span></li>{% endfor %}
+        </ul>
+        {% else %}<p class="muted">No backlogs. Well done!</p>{% endif %}
+    </section>
+</div>
 {% endblock %}

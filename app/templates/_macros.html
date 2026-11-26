@@ -7,3 +7,51 @@
 {% endmacro %}
 
 {% macro csrf_field() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro status_badge(status) %}
+    {% set labels = {"draft": "Draft", "submitted": "Awaiting approval", "approved": "Approved", "published": "Published"} %}
+    <span class="badge badge-{{ status }}">{{ labels.get(status, status|title) }}</span>
+{% endmacro %}
+
+{% macro result_badge(passed) %}
+    {% if passed is none %}<span class="badge badge-neutral">Pending</span>
+    {% elif passed %}<span class="badge badge-good">Pass</span>
+    {% else %}<span class="badge badge-bad">Fail</span>{% endif %}
+{% endmacro %}
+
+{% macro risk_badge(risk) %}
+    {% set labels = {"high": "High risk", "medium": "Watch", "low": "On track"} %}
+    <span class="badge badge-{{ risk.level }}" title="{{ risk.reasons|join(', ') }}">{{ labels[risk.level] }}</span>
+{% endmacro %}
+
+{% macro stat(label, value, note=None, hero=False) %}
+    <div class="stat {% if hero %}stat-hero{% endif %}">
+        <div class="stat-label">{{ label }}</div>
+        <div class="stat-value">{{ value }}</div>
+        {% if note %}<div class="stat-note">{{ note }}</div>{% endif %}
+    </div>
+{% endmacro %}
+
+{% macro chart(id, spec) %}
+    <div class="chart" data-spec="spec-{{ id }}"></div>
+    <script type="application/json" id="spec-{{ id }}">{{ spec|tojson }}</script>
+{% endmacro %}
+
+{% macro pagination(page, endpoint) %}
+    {% if page.pages > 1 %}
+    <nav class="pagination" aria-label="Pages">
+        <span class="muted">{{ page.total }} total</span>
+        {% set args = request.args.to_dict() %}
+        {% if page.has_prev %}{% set _ = args.update({'page': page.prev_num}) %}<a href="{{ url_for(endpoint, **args) }}">Previous</a>{% endif %}
+        <span class="current">{{ page.page }} / {{ page.pages }}</span>
+        {% if page.has_next %}{% set _ = args.update({'page': page.next_num}) %}<a href="{{ url_for(endpoint, **args) }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+{% endmacro %}
+
+{% macro attendance_cell(summary, threshold) %}
+    {% if summary and summary.percent is not none %}
+        <span class="nowrap">{{ summary.percent }}%</span>
+        <progress max="100" value="{{ summary.percent }}" class="{{ 'low' if summary.percent < threshold }}"></progress>
+    {% else %}<span class="muted">—</span>{% endif %}
+{% endmacro %}

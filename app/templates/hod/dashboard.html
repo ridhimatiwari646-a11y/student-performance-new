@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stat, status_badge, csrf_field %}
+{% block title %}HOD approvals{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div><h1>{{ department.name }}</h1><p>Head of Department · marks approval and course allocation</p></div>
+    <div class="page-actions"><a class="btn" href="{{ url_for('analytics.department', department_id=department.id) }}">Department analytics</a></div>
+</div>
+
+<form method="GET" class="filters">
+    {% if departments|length > 1 %}
+    <div><label for="department_id">Department</label>
+        <select id="department_id" name="department_id" data-autosubmit>{% for d in departments %}<option value="{{ d.id }}" {% if d.id == department.id %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
+    {% endif %}
+    <div><label for="term_id">Term</label>
+        <select id="term_id" name="term_id" data-autosubmit>{% for t in terms|reverse %}<option value="{{ t.id }}" {% if term and t.id == term.id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></div>
+</form>
+
+<div class="stats">
+    {{ stat("Courses", rows|length) }}
+    {{ stat("Awaiting your approval", pending) }}
+    {{ stat("Without a teacher", rows|rejectattr('offering.teacher')|list|length) }}
+    {{ stat("Published", rows|selectattr('offering.marks_status', 'equalto', 'published')|list|length) }}
+</div>
+
+<section class="card">
+    <h2>Course offerings</h2>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Course</th><th>Batch</th><th>Teacher</th><th class="num">Students</th><th class="num">Marks</th><th>Status</th><th>Review</th></tr></thead>
+            <tbody>
+            {% for r in rows %}{% set o = r.offering %}
+                <tr>
+                    <td><a href="{{ url_for('teacher.offering', offering_id=o.id) }}">{{ o.course.course_code }}</a><br><span class="small muted">{{ o.course.course_name }}</span></td>
+                    <td>{{ o.batch.name if o.batch else 'Open' }}</td>
+                    <td>
+                        <form method="POST" action="{{ url_for('hod.assign_teacher', offering_id=o.id) }}" class="form-row">
+                            {{ csrf_field() }}
+                            <div><select name="teacher_id" aria-label="Teacher for {{ o.course.course_code }}" data-autosubmit>
+                                <option value="">— Unassigned —</option>
+                                {% for t in teachers %}<option value="{{ t.id }}" {% if o.teacher_id == t.id %}selected{% endif %}>{{ t.user.name }}</option>{% endfor %}
+                            </select></div>
+                        </form>
+                    </td>
+                    <td class="num">{{ r.students }}</td>
+                    <td class="num">{{ r.filled }}/{{ r.expected }}</td>
+                    <td>{{ status_badge(o.marks_status) }}</td>
+                    <td>
+                        {% if o.marks_status == 'submitted' %}
+                        <form method="POST" action="{{ url_for('hod.review', offering_id=o.id) }}">
+                            {{ csrf_field() }}
+                            <input name="note" placeholder="Note (required to return)" maxlength="500" aria-label="Review note">
+                            <div class="form-actions">
+                                <button type="submit" name="decision" value="approve" class="btn-small">Approve</button>
+                                <button type="submit" name="decision" value="return" class="btn-small btn-secondary">Return</button>
+                                <a class="small" href="{{ url_for('teacher.marks', offering_id=o.id) }}">Review marks</a>
+                            </div>
+                        </form>
+                        {% elif o.marks_status == 'approved' %}
+                        <form method="POST" action="{{ url_for('hod.review', offering_id=o.id) }}" class="form-row">
+                            {{ csrf_field() }}
+                            <div><input name="note" placeholder="Reason" maxlength="500" required aria-label="Reason"></div>
+                            <div><button type="submit" name="decision" value="return" class="btn-small btn-secondary">Unlock</button></div>
+                        </form>
+                        {% else %}<span class="muted small">—</span>{% endif %}
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="7" class="empty">No courses for this department in this term.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

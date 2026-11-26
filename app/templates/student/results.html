@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stat, result_badge %}
+{% block title %}My results{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div><h1>My results</h1><p>Published results for every term.</p></div>
+    <div class="page-actions">
+        {% if terms %}<a class="btn" href="{{ url_for('student.transcript') }}">Download transcript (PDF)</a>{% endif %}
+    </div>
+</div>
+<div class="stats">
+    {{ stat("CGPA", cgpa|num) }}
+    {{ stat("Credits earned", credits) }}
+    {{ stat("Active backlogs", backlogs|length) }}
+    {{ stat("Terms completed", terms|length) }}
+</div>
+
+{% for term, bucket in terms.items()|reverse %}
+<section class="card">
+    <div class="card-header">
+        <h2>{{ term.name }}</h2>
+        <div class="page-actions">
+            <span class="badge badge-info">SGPA {{ bucket.sgpa|num }}</span>
+            <span class="badge badge-neutral">{{ bucket.earned }}/{{ bucket.credits }} credits</span>
+            <a class="btn btn-secondary btn-small" href="{{ url_for('student.grade_card', term_id=term.id) }}">Grade card (PDF)</a>
+        </div>
+    </div>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Code</th><th>Course</th><th class="num">Credits</th><th class="num">Marks %</th><th>Grade</th><th class="num">Grade point</th><th>Result</th></tr></thead>
+            <tbody>
+            {% for e in bucket.rows %}
+                <tr>
+                    <td><a href="{{ url_for('student.course', enrollment_id=e.id) }}">{{ e.offering.course.course_code }}</a></td>
+                    <td>{{ e.offering.course.course_name }}</td>
+                    <td class="num">{{ e.offering.course.credits }}</td>
+                    <td class="num">{{ e.final_percent|num }}</td>
+                    <td><strong>{{ e.grade }}</strong></td>
+                    <td class="num">{{ e.grade_point|num(1) }}</td>
+                    <td>{{ result_badge(e.passed) }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% else %}
+<section class="card"><p class="muted">No results have been published yet.</p></section>
+{% endfor %}
+{% endblock %}

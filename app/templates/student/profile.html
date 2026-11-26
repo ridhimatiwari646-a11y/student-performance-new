@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}My profile{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>My profile</h1><p>Contact details can be updated here. Ask the examination cell to change your name, roll number or batch.</p></div></div>
+<section class="card">
+    <h2>Academic details</h2>
+    <dl class="info-grid">
+        <div><dt>Name</dt><dd>{{ student.user.name }}</dd></div>
+        <div><dt>Email</dt><dd>{{ student.user.email }}</dd></div>
+        <div><dt>Roll number</dt><dd>{{ student.roll_no }}</dd></div>
+        <div><dt>Department</dt><dd>{{ student.department.name if student.department else '—' }}</dd></div>
+        <div><dt>Batch</dt><dd>{{ student.batch.name if student.batch else '—' }}</dd></div>
+        <div><dt>Semester</dt><dd>{{ student.semester }}</dd></div>
+    </dl>
+</section>
+<section class="card">
+    <h2>Contact information</h2>
+    <form method="POST">
+        {{ csrf_field() }}
+        <div class="form-grid">
+            <div><label for="phone">Phone</label><input id="phone" name="phone" value="{{ student.phone or '' }}" maxlength="20"></div>
+            <div><label for="date_of_birth">Date of birth</label><input type="date" id="date_of_birth" name="date_of_birth" value="{{ student.date_of_birth.isoformat() if student.date_of_birth else '' }}"></div>
+            <div><label for="guardian_name">Parent / guardian name</label><input id="guardian_name" name="guardian_name" value="{{ student.guardian_name or '' }}" maxlength="100"></div>
+            <div><label for="guardian_phone">Parent / guardian phone</label><input id="guardian_phone" name="guardian_phone" value="{{ student.guardian_phone or '' }}" maxlength="20"></div>
+        </div>
+        <label for="address">Address</label>
+        <textarea id="address" name="address" maxlength="255">{{ student.address or '' }}</textarea>
+        <div class="form-actions"><button type="submit">Save</button></div>
+    </form>
+</section>
+{% endblock %}

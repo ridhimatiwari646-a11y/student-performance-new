@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}Departments{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Departments</h1><p>Set a Head of Department to enable marks approval for that department.</p></div></div>
+<section class="card">
+    <h2>Add department</h2>
+    <form method="POST" class="form-row">
+        {{ csrf_field() }}
+        <div><label for="code">Code</label><input id="code" name="code" placeholder="CSE" maxlength="20" required></div>
+        <div><label for="name">Name</label><input id="name" name="name" placeholder="Computer Science & Engineering" maxlength="100" required></div>
+        <div><button type="submit">Add</button></div>
+    </form>
+</section>
+<section class="card">
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Code / name / HOD</th><th class="num">Students</th><th class="num">Teachers</th><th class="num">Courses</th><th></th></tr></thead>
+            <tbody>
+            {% for d in departments %}
+                <tr>
+                    <td>
+                        <form method="POST" action="{{ url_for('admin.update_department', department_id=d.id) }}" class="form-row" id="dept-{{ d.id }}">
+                            {{ csrf_field() }}
+                            <div><input name="code" value="{{ d.code }}" maxlength="20" aria-label="Code"></div>
+                            <div><input name="name" value="{{ d.name }}" maxlength="100" aria-label="Name"></div>
+                            <div><select name="hod_id" aria-label="Head of department">
+                                <option value="">— No HOD —</option>
+                                {% for t in teachers %}<option value="{{ t.id }}" {% if d.hod_id == t.id %}selected{% endif %}>{{ t.user.name }}{% if t.department %} ({{ t.department.code }}){% endif %}</option>{% endfor %}
+                            </select></div>
+                            <div class="nowrap"><button type="submit" class="btn-small">Save</button>
+                            <button type="submit" name="delete" value="1" class="btn-small danger" data-confirm="Delete {{ d.name }}?">Delete</button></div>
+                        </form>
+                    </td>
+                    <td class="num">{{ stats[d.id].students }}</td>
+                    <td class="num">{{ stats[d.id].teachers }}</td>
+                    <td class="num">{{ stats[d.id].courses }}</td>
+                    <td><a href="{{ url_for('analytics.department', department_id=d.id) }}">Analytics</a></td>
+                </tr>
+            {% else %}<tr><td colspan="5" class="empty">No departments yet.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, pagination %}
+{% block title %}Students{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Students</h1><p>{{ page.total }} students</p></div></div>
+<div class="grid-2">
+<section class="card">
+    <h2>Bulk import from Excel / CSV</h2>
+    <p class="section-description">Each student gets a temporary password and must change it at first login. If any row is invalid, nothing is imported.</p>
+    <form method="POST" action="{{ url_for('admin.import_users', role='student') }}" enctype="multipart/form-data" class="form-row">
+        {{ csrf_field() }}
+        <div><input type="file" name="file" accept=".xlsx,.csv" required aria-label="Student file"></div>
+        <div><button type="submit">Import</button></div>
+    </form>
+    <p class="small mt"><a href="{{ url_for('admin.import_template', role='student') }}">Download template</a> · columns: name, email, roll_no, batch, department, semester, phone</p>
+</section>
+<section class="card">
+    <h2>Add one student</h2>
+    <details class="disclosure"><summary>Open form</summary>
+    <form method="POST">
+        {{ csrf_field() }}
+        <div class="form-grid">
+            <div><label for="name">Name</label><input id="name" name="name" maxlength="100" required></div>
+            <div><label for="email">Email</label><input id="email" name="email" type="email" maxlength="100" required></div>
+            <div><label for="roll">Roll number</label><input id="roll" name="roll_no" maxlength="30" required></div>
+            <div><label for="batch">Batch</label><select id="batch" name="batch_id"><option value="">—</option>{% for b in batches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
+            <div><label for="dept">Department</label><select id="dept" name="department_id"><option value="">From batch</option>{% for d in departments %}<option value="{{ d.id }}">{{ d.code }}</option>{% endfor %}</select></div>
+            <div><label for="sem">Semester</label><input id="sem" name="semester" type="number" min="1" max="12" placeholder="From batch"></div>
+            <div><label for="phone">Phone</label><input id="phone" name="phone" maxlength="20"></div>
+            <div><label for="pw">Password</label><input id="pw" name="password" type="password" placeholder="Blank = temporary password" autocomplete="new-password"></div>
+        </div>
+        <div class="form-actions"><button type="submit">Create student</button></div>
+    </form>
+    </details>
+</section>
+</div>
+
+<form method="GET" class="filters">
+    <div><label for="q">Search</label><input id="q" name="q" value="{{ filters.q }}" placeholder="Name, email or roll no"></div>
+    <div><label for="f-dept">Department</label><select id="f-dept" name="department_id" data-autosubmit><option value="">All</option>{% for d in departments %}<option value="{{ d.id }}" {% if filters.department_id == d.id %}selected{% endif %}>{{ d.code }}</option>{% endfor %}</select></div>
+    <div><label for="f-batch">Batch</label><select id="f-batch" name="batch_id" data-autosubmit><option value="">All</option>{% for b in batches %}<option value="{{ b.id }}" {% if filters.batch_id == b.id %}selected{% endif %}>{{ b.name }}</option>{% endfor %}</select></div>
+    <div><label for="f-status">Status</label><select id="f-status" name="status" data-autosubmit><option value="">All</option><option value="active" {% if filters.status == 'active' %}selected{% endif %}>Active</option><option value="inactive" {% if filters.status == 'inactive' %}selected{% endif %}>Inactive</option></select></div>
+    <div><button type="submit" class="btn-secondary">Search</button></div>
+</form>
+
+<section class="card">
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Roll no</th><th>Name</th><th>Email</th><th>Batch</th><th class="num">Sem</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            {% for u in page.items %}{% set s = u.student %}
+                <tr>
+                    <td>{{ s.roll_no }}</td><td>{{ u.name }}</td><td class="small">{{ u.email }}</td>
+                    <td>{{ s.batch.name if s.batch else (s.department.code if s.department else '—') }}</td><td class="num">{{ s.semester }}</td>
+                    <td>{% if not u.is_active %}<span class="badge badge-neutral">Inactive</span>{% elif u.is_locked() %}<span class="badge badge-bad">Locked</span>{% elif u.must_change_password %}<span class="badge badge-warn">Temp password</span>{% else %}<span class="badge badge-good">Active</span>{% endif %}</td>
+                    <td class="nowrap"><a href="{{ url_for('admin.edit_user', user_id=u.id) }}">Manage</a> · <a href="{{ url_for('analytics.student_detail', student_id=s.id) }}">Analytics</a></td>
+                </tr>
+            {% else %}<tr><td colspan="7" class="empty">No students found.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pagination(page, 'admin.students') }}
+</section>
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, status_badge, result_badge %}
+{% block title %}{{ offering.course.course_code }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div><div class="breadcrumb"><a href="{{ url_for('admin.offerings', term_id=offering.term_id) }}">Offerings</a> / {{ offering.term.name }}</div>
+    <h1>{{ offering.course.course_code }} · {{ offering.course.course_name }}</h1>
+    <p>{{ offering.batch.name if offering.batch else 'Open enrolment' }} · {{ status_badge(offering.marks_status) }}</p></div>
+    <div class="page-actions">
+        <a class="btn btn-secondary" href="{{ url_for('teacher.offering', offering_id=offering.id) }}">Course page</a>
+        <a class="btn btn-secondary" href="{{ url_for('analytics.offering', offering_id=offering.id) }}">Analytics</a>
+    </div>
+</div>
+
+<div class="grid-2">
+<section class="card">
+    <h2>Teacher</h2>
+    <form method="POST" class="form-row">
+        {{ csrf_field() }}<input type="hidden" name="action" value="teacher">
+        <div><select name="teacher_id" aria-label="Teacher"><option value="">— Unassigned —</option>{% for t in teachers %}<option value="{{ t.id }}" {% if offering.teacher_id == t.id %}selected{% endif %}>{{ t.user.name }}</option>{% endfor %}</select></div>
+        <div><button type="submit">Save</button></div>
+    </form>
+    <h3>Enrolment</h3>
+    <div class="form-actions">
+        {% if offering.batch %}<form method="POST" class="inline-form">{{ csrf_field() }}<input type="hidden" name="action" value="enroll_batch"><button type="submit" class="btn-secondary btn-small">Enrol any new students from {{ offering.batch.name }}</button></form>{% endif %}
+    </div>
+    <form method="POST" class="form-row mt">
+        {{ csrf_field() }}<input type="hidden" name="action" value="enroll">
+        <div><label for="roll_no">Enrol by roll number</label><input id="roll_no" name="roll_no" required></div>
+        <div><button type="submit" class="btn-small">Enrol</button></div>
+    </form>
+</section>
+<section class="card">
+    <h2>Results workflow</h2>
+    {% if offering.review_note %}<div class="notice notice-warn">Note: {{ offering.review_note }}</div>{% endif %}
+    <p class="small">Submitted: {{ offering.submitted_at|dt }} · Approved: {{ offering.approved_at|dt }}{% if offering.approved_by %} ({{ offering.approved_by.name }}){% endif %} · Published: {{ offering.published_at|dt }}</p>
+    <div class="form-actions">
+        {% if offering.marks_status == 'submitted' %}
+        <form method="POST" class="inline-form">{{ csrf_field() }}<input type="hidden" name="action" value="approve"><button type="submit">Approve marks</button></form>
+        {% endif %}
+        {% if offering.marks_status == 'approved' %}
+        <form method="POST" class="inline-form" data-confirm="Publish results? Students will see their grades and be notified.">{{ csrf_field() }}<input type="hidden" name="action" value="publish"><button type="submit">Publish results</button></form>
+        {% endif %}
+    </div>
+    {% if offering.marks_status != 'draft' %}
+    <form method="POST" class="form-row mt" data-confirm="Reopen for editing? Published results are hidden from students until re-published.">
+        {{ csrf_field() }}<input type="hidden" name="action" value="reopen">
+        <div><label for="note">Reason for reopening</label><input id="note" name="note" maxlength="500" placeholder="e.g. Re-evaluation approved"></div>
+        <div><button type="submit" class="btn-secondary">Reopen</button></div>
+    </form>
+    {% endif %}
+    <form method="POST" class="mt" data-confirm="Delete this offering? Only possible when no marks exist.">
+        {{ csrf_field() }}<input type="hidden" name="action" value="delete"><button type="submit" class="danger btn-small">Delete offering</button>
+    </form>
+</section>
+</div>
+
+<section class="card">
+    <h2>{{ enrollments|length }} enrolled students</h2>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Roll no</th><th>Name</th><th class="num">Final %</th><th>Grade</th><th>Result</th><th></th></tr></thead>
+            <tbody>
+            {% for e in enrollments %}
+                <tr><td>{{ e.student.roll_no }}</td><td>{{ e.student.user.name }}</td><td class="num">{{ e.final_percent|num }}</td><td>{{ e.grade or '—' }}</td><td>{{ result_badge(e.passed) }}</td>
+                <td>{% if not offering.is_locked %}<form method="POST" class="inline-form" data-confirm="Remove {{ e.student.user.name }} from this course?">{{ csrf_field() }}<input type="hidden" name="action" value="unenroll"><input type="hidden" name="enrollment_id" value="{{ e.id }}"><button type="submit" class="btn-small btn-secondary">Remove</button></form>{% endif %}</td></tr>
+            {% else %}<tr><td colspan="6" class="empty">No students enrolled.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

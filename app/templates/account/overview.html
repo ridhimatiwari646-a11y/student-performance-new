@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Account & security{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Account & security</h1><p>{{ current_user.email }}</p></div></div>
+<div class="grid-3">
+    <section class="card">
+        <h2>Password</h2>
+        <p class="muted small">Last changed {{ current_user.password_changed_at|dt if current_user.password_changed_at else 'unknown' }}.</p>
+        <div class="form-actions"><a class="btn" href="{{ url_for('account.change_password') }}">Change password</a></div>
+    </section>
+    <section class="card">
+        <h2>Two-factor authentication</h2>
+        <p class="small">{% if current_user.totp_enabled %}<span class="badge badge-good">On</span> A code from your authenticator app is required at sign-in.{% else %}<span class="badge badge-warn">Off</span> Add a second step to protect your account.{% endif %}</p>
+        <div class="form-actions"><a class="btn btn-secondary" href="{{ url_for('account.two_factor') }}">Manage 2FA</a></div>
+    </section>
+    <section class="card">
+        <h2>Activity</h2>
+        <p class="small">Last login: {{ current_user.last_login_at|dt }}</p>
+        <p class="small">Email verified: {{ 'Yes' if current_user.email_verified else 'No' }}</p>
+        <div class="form-actions"><a class="btn btn-secondary" href="{{ url_for('account.notifications') }}">Notifications</a></div>
+    </section>
+</div>
+{% endblock %}

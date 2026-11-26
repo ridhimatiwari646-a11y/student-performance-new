@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, pagination %}
+{% block title %}Teachers{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>Teachers</h1><p>{{ page.total }} teachers</p></div></div>
+<div class="grid-2">
+<section class="card">
+    <h2>Bulk import from Excel / CSV</h2>
+    <form method="POST" action="{{ url_for('admin.import_users', role='teacher') }}" enctype="multipart/form-data" class="form-row">
+        {{ csrf_field() }}
+        <div><input type="file" name="file" accept=".xlsx,.csv" required aria-label="Teacher file"></div>
+        <div><button type="submit">Import</button></div>
+    </form>
+    <p class="small mt"><a href="{{ url_for('admin.import_template', role='teacher') }}">Download template</a> · columns: name, email, employee_id, department, designation, phone</p>
+</section>
+<section class="card">
+    <h2>Add one teacher</h2>
+    <details class="disclosure"><summary>Open form</summary>
+    <form method="POST">
+        {{ csrf_field() }}
+        <div class="form-grid">
+            <div><label for="name">Name</label><input id="name" name="name" maxlength="100" required></div>
+            <div><label for="email">Email</label><input id="email" name="email" type="email" maxlength="100" required></div>
+            <div><label for="emp">Employee ID</label><input id="emp" name="employee_id" maxlength="30" required></div>
+            <div><label for="dept">Department</label><select id="dept" name="department_id"><option value="">—</option>{% for d in departments %}<option value="{{ d.id }}">{{ d.code }}</option>{% endfor %}</select></div>
+            <div><label for="des">Designation</label><input id="des" name="designation" placeholder="Assistant Professor" maxlength="60"></div>
+            <div><label for="phone">Phone</label><input id="phone" name="phone" maxlength="20"></div>
+            <div><label for="pw">Password</label><input id="pw" name="password" type="password" placeholder="Blank = temporary password" autocomplete="new-password"></div>
+        </div>
+        <div class="form-actions"><button type="submit">Create teacher</button></div>
+    </form>
+    </details>
+</section>
+</div>
+<form method="GET" class="filters">
+    <div><label for="q">Search</label><input id="q" name="q" value="{{ filters.q }}" placeholder="Name, email or employee ID"></div>
+    <div><label for="f-dept">Department</label><select id="f-dept" name="department_id" data-autosubmit><option value="">All</option>{% for d in departments %}<option value="{{ d.id }}" {% if filters.department_id == d.id %}selected{% endif %}>{{ d.code }}</option>{% endfor %}</select></div>
+    <div><button type="submit" class="btn-secondary">Search</button></div>
+</form>
+<section class="card">
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Employee ID</th><th>Name</th><th>Email</th><th>Department</th><th>Designation</th><th class="num">Courses</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            {% for u in page.items %}{% set t = u.teacher %}
+                <tr>
+                    <td>{{ t.employee_id }}</td><td>{{ u.name }}{% if u.is_hod %} <span class="badge badge-info">HOD</span>{% endif %}</td><td class="small">{{ u.email }}</td>
+                    <td>{{ t.department.code if t.department else '—' }}</td><td>{{ t.designation }}</td><td class="num">{{ t.offerings|length }}</td>
+                    <td>{% if not u.is_active %}<span class="badge badge-neutral">Inactive</span>{% elif u.is_locked() %}<span class="badge badge-bad">Locked</span>{% else %}<span class="badge badge-good">Active</span>{% endif %}</td>
+                    <td><a href="{{ url_for('admin.edit_user', user_id=u.id) }}">Manage</a></td>
+                </tr>
+            {% else %}<tr><td colspan="8" class="empty">No teachers found.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pagination(page, 'admin.teachers') }}
+</section>
+{% endblock %}
