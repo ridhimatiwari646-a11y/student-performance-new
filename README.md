@@ -5,6 +5,7 @@ and analyse academic performance — for **students, teachers, heads of
 department (HOD) and the examination cell (admin)**.
 
 Built with Flask, SQLAlchemy and MySQL (SQLite for quick local testing).
+See **[PROJECT_REPORT.md](PROJECT_REPORT.md)** for the full project report.
 Runs on Windows or Linux with a single command — no Docker needed.
 
 ## What it does
@@ -14,8 +15,8 @@ Runs on Windows or Linux with a single command — no Docker needed.
 | **Student** | Dashboard (CGPA, SGPA, attendance, backlogs), results for every term, marks breakdown per assessment, attendance log with low-attendance warnings, PDF grade cards and transcript, re-evaluation requests, anonymous course feedback, personal analytics (SGPA trend, you vs class, rank/percentile, what-if calculator) |
 | **Teacher** | Only their assigned courses; assessment plan (mid-term, quizzes, end-term… with weightages); marks entry grid or Excel upload; draft → submit workflow; daily attendance register; class announcements; early-warning list of at-risk students; course analytics |
 | **HOD** | Approve or return submitted marks, assign teachers to courses, department analytics (subject difficulty, faculty pass rates, batch CGPA, attendance heatmap, term trends) |
-| **Admin / exam cell** | Departments, programs, batches, terms, courses, offerings; bulk import of students and teachers from Excel; publish results; promote batches; grading scheme; re-evaluations; announcements; audit log; backups; full Excel export; institution analytics |
-| **Everyone** | Forgot/reset password by email, change password, optional two-factor authentication (authenticator app), notifications, light/dark theme, mobile-friendly pages |
+| **Admin / exam cell** | Departments, batches, terms, courses, offerings; bulk import of students and teachers from Excel; publish results; promote batches; grading scheme; re-evaluations; announcements; audit log; backups; full Excel export; institution analytics |
+| **Everyone** | Forgot/reset password by email, change password, optional two-factor authentication (authenticator app), notifications, **Ctrl/⌘ + K command palette**, light/dark theme, animated dashboards, mobile-friendly pages |
 
 ### How results flow
 
@@ -43,7 +44,7 @@ flask run
 ```
 
 Open http://127.0.0.1:5000. With demo data, sign in as `admin@demo.test`,
-`hod.cse@demo.test`, `teacher@demo.test` or `student@demo.test` using the password you
+`hod.cse@demo.test`, `teacher@demo.test`, `student@demo.test` or `sagar@demo.test` using the password you
 gave `seed-demo`.
 
 For a real setup, skip `seed-demo` and run `flask create-admin` instead.
@@ -63,37 +64,28 @@ To put it on the college server, see **[DEPLOYMENT.md](DEPLOYMENT.md)**.
 | `python serve.py` | Run in production (Waitress) |
 | `python -m pytest` | Run the automated tests |
 
-## Upgrading an existing database
-
-If your database was created by the very first version (`DATABASE/DATABASE.SQL`):
-
-```bash
-flask backup                      # or take a mysqldump first
-flask db stamp 0001_baseline
-flask db upgrade
-```
-
-Your departments become proper department records, and old marks are kept as a
-published "Legacy (imported)" term.
-
 ## Project layout
 
 ```
 app/
-  __init__.py          app factory, security headers, guards, template helpers
-  models.py            all database tables
-  decorators.py        role checks and per-object permissions
-  auth/ account/       login, 2FA, password reset, registration, notifications
-  student/ teacher/ hod/ admin/    role areas
-  analytics/           dashboards + Excel exports
-  api/                 read-only JSON API (/api/v1/...)
-  services/            grading, results, attendance, analytics, PDF, Excel,
-                       email, audit, notifications, backup, TOTP
-  templates/ static/   pages, CSS (light + dark), charts.js
-migrations/            database migrations (Alembic)
-tests/                 pytest suite
-serve.py               production server (Waitress)
-config.py              settings (all read from .env)
+  __init__.py      app factory: settings, security headers, blueprints
+  models.py        all 20 database tables
+  security.py      passwords, role decorators, per-course/department permissions
+  navigation.py    sidebar menu for each role
+  cli.py           flask create-admin / seed-demo / backup
+  routes/          one file per area: auth, account, student, teacher, hod,
+                   admin, analytics, api, main
+  services/        business logic:
+    academics.py   grading, SGPA/CGPA, backlogs, attendance
+    analytics.py   statistics and dashboard data
+    documents.py   PDF grade cards, Excel import/export
+    accounts.py    accounts, reset tokens, two-factor codes, email
+    activity.py    audit log, notifications, backups
+  templates/       Jinja2 pages
+  static/          css/style.css, js/ (ui.js effects, charts.js SVG charts)
+migrations/        one initial migration
+tests/             45 pytest tests
+PROJECT_REPORT.md  final-year project report (architecture, ER diagram, algorithms)
 ```
 
 ## Security

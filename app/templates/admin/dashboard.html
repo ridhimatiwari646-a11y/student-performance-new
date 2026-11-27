@@ -1,14 +1,31 @@
 {% extends "base.html" %}
-{% from "_macros.html" import stat, status_badge, csrf_field %}
+{% from "_macros.html" import stat, status_badge, csrf_field, icon, ring %}
 {% block title %}Admin dashboard{% endblock %}
 {% block content %}
-<div class="page-header">
-    <div><h1>Examination cell</h1><p>{{ term.name if term else 'No current term set' }} · signed in as {{ current_user.name }}</p></div>
-    <div class="page-actions">
-        <a class="btn btn-secondary" href="{{ url_for('admin.offerings') }}">Offerings & results</a>
-        <a class="btn" href="{{ url_for('analytics.institution') }}">Analytics</a>
+<section class="hero">
+    <div>
+        <div class="hero-greeting" data-greeting>Welcome back</div>
+        <h1>Examination cell command centre</h1>
+        <p>{{ term.name if term else 'No current term set' }} · everything the college runs on, in one view.</p>
+        <div class="hero-meta">
+            <span class="hero-pill">{{ icon("users") }} {{ counts.students }} students</span>
+            <span class="hero-pill">{{ icon("teacher") }} {{ counts.teachers }} teachers</span>
+            <span class="hero-pill">{{ icon("clipboard") }} {{ ready|length }} result{{ '' if ready|length == 1 else 's' }} ready to publish</span>
+            {% if pending_reevals %}<span class="hero-pill">{{ icon("refresh") }} {{ pending_reevals }} re-evaluation{{ '' if pending_reevals == 1 else 's' }}</span>{% endif %}
+        </div>
+        <div class="hero-actions">
+            <a class="btn" href="{{ url_for('analytics.institution') }}">{{ icon("trend") }} Institution analytics</a>
+            <a class="btn btn-ghost" href="{{ url_for('admin.offerings') }}">{{ icon("clipboard") }} Offerings & results</a>
+        </div>
     </div>
-</div>
+    {% set total = by_status.values()|sum %}
+    {% if total %}
+    <div class="hero-rings">
+        {{ ring(by_status.get('published', 0), total, "Published", "of " ~ total ~ " courses") }}
+    </div>
+    {% endif %}
+</section>
+
 {% if not term %}<div class="notice notice-warn">No current term is set. <a href="{{ url_for('admin.terms') }}">Create or choose the current term</a> to start.</div>{% endif %}
 
 <div class="stats">

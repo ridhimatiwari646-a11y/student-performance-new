@@ -11,6 +11,9 @@
 
 <body class="{% block body_class %}{% endblock %}">
 {% include "_icons.html" %}
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<div id="page-progress" class="page-progress" aria-hidden="true"></div>
+<div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
 {% block body %}
 <div class="app">
@@ -54,9 +57,12 @@
     <div class="main">
         <header class="topbar">
             <button type="button" class="icon-button menu-button" data-toggle-sidebar aria-label="Open menu" aria-controls="sidebar">{{ icon("menu") }}</button>
+            <button type="button" class="search-trigger" data-open-palette aria-label="Search pages (command palette)">
+                {{ icon("search") }}<span>Search or jump to…</span><kbd data-shortcut>Ctrl K</kbd>
+            </button>
             <div class="topbar-context">
-                {% if current_term %}<span class="chip">{{ icon("clock") }} {{ current_term.name }}</span>{% endif %}
-                <span class="topbar-date">{{ current_date.strftime('%A, %d %B %Y') }}</span>
+                {% if current_term %}<span class="chip chip-live"><i class="live-dot"></i>{{ current_term.name }}</span>{% endif %}
+                <span class="topbar-date">{{ current_date.strftime('%a, %d %b %Y') }}</span>
             </div>
             <div class="topbar-actions">
                 <button type="button" class="icon-button" data-theme-toggle title="Switch light / dark" aria-label="Switch light or dark theme">
@@ -78,9 +84,26 @@
         <footer class="footer">{{ institution }} · Academic Performance Portal</footer>
     </div>
 </div>
+{% if current_user.is_authenticated %}
+<div id="palette" class="palette" role="dialog" aria-modal="true" aria-label="Command palette" aria-hidden="true">
+    <div class="palette-box">
+        <div class="palette-input">{{ icon("search") }}<input type="text" placeholder="Type a page or action…" aria-label="Search" autocomplete="off"><kbd>Esc</kbd></div>
+        <ul class="palette-list" role="listbox"></ul>
+        <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>↵</kbd> open</span><span><kbd>Esc</kbd> close</span></div>
+    </div>
+</div>
+{% set palette_items = [] %}
+{% for section in nav %}{% for item in section['items'] %}{% set _ = palette_items.append({"label": item.label, "url": item.url, "icon": item.icon, "group": section.title or "Go to"}) %}{% endfor %}{% endfor %}
+{% set _ = palette_items.append({"label": "Notifications", "url": url_for('account.notifications'), "icon": "bell", "group": "Account"}) %}
+{% set _ = palette_items.append({"label": "Change password", "url": url_for('account.change_password'), "icon": "shield", "group": "Account"}) %}
+{% set _ = palette_items.append({"label": "Two-factor authentication", "url": url_for('account.two_factor'), "icon": "shield", "group": "Account"}) %}
+{% set _ = palette_items.append({"label": "Toggle light / dark theme", "action": "theme", "icon": "moon", "group": "Action"}) %}
+<script type="application/json" id="palette-data">{{ palette_items|tojson }}</script>
+{% endif %}
 {% endblock %}
 
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
     <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
     {% block scripts %}{% endblock %}
 </body>

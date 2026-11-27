@@ -277,7 +277,7 @@
             data.forEach(function (d, i) { if (d[s.key] != null) pts.push([xs[i], yOf(d[s.key])]); });
             if (pts.length > 1) {
                 el("path", { d: "M" + pts.map(function (p) { return p[0] + "," + p[1]; }).join("L"),
-                             "class": "l" + (j + 1) }, svg);
+                             "class": "l" + (j + 1), pathLength: 1 }, svg);
             }
             pts.forEach(function (p, k) {
                 var isEnd = k === pts.length - 1;
@@ -426,11 +426,14 @@
         var lg = legend(spec);
         if (lg) container.appendChild(lg);
         var plot = document.createElement("div");
-        plot.className = "chart-plot";
+        plot.className = "chart-plot chart-" + (RENDERERS[spec.type] ? spec.type : "bar");
         plot.style.position = "relative";
         container.appendChild(plot);
         var width = Math.max(260, plot.clientWidth || container.clientWidth || 600);
         (RENDERERS[spec.type] || columns)(plot, spec, width);
+        plot.querySelectorAll(".mark").forEach(function (m, i) {
+            m.style.animationDelay = Math.min(i * 45, 900) + "ms";
+        });
         if (spec.table !== false) container.appendChild(dataTable(spec));
     }
 

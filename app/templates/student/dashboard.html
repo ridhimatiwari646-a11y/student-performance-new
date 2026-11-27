@@ -2,9 +2,10 @@
 {% from "_macros.html" import stat, chart, attendance_cell, status_badge, icon, ring, empty %}
 {% block title %}Student dashboard{% endblock %}
 {% block content %}
-<section class="hero">
+<section class="hero"{% if cgpa >= 8.5 %} data-confetti="cgpa-{{ student.id }}"{% endif %}>
     <div>
-        <h1>Hello, {{ student.user.name.split()[0] }}</h1>
+        <div class="hero-greeting" data-greeting>Welcome back</div>
+        <h1>{{ student.user.name.split()[0] }}{% if cgpa >= 8.5 %} — you're on fire 🔥{% endif %}</h1>
         <p>Here's how your semester is going.</p>
         <div class="hero-meta">
             <span class="hero-pill">{{ icon("user") }} {{ student.roll_no }}</span>

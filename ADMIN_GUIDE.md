@@ -4,18 +4,17 @@
 
 1. **Departments** → add each department (code + name). Set the **HOD** later,
    once teachers exist.
-2. **Programs** → e.g. `BTCSE — B.Tech Computer Science`, 4 years, 8 semesters.
-3. **Batches** → one per program + admission year + section, e.g.
-   `BTCSE 2025-29 A`, with its current semester.
-4. **Terms** → e.g. `2026-27 Odd` with start/end dates, then **Make current**.
-5. **Courses** → code, name, credits, type, **department and semester**.
+2. **Batches** → one per department + admission year + section, e.g.
+   `CSE 2025-29 A`, with its total and current semester.
+3. **Terms** → e.g. `2026-27 Odd` with start/end dates, then **Make current**.
+4. **Courses** → code, name, credits, type, **department and semester**.
    (Department + semester let you create a whole batch's offerings in one click.)
-6. **Teachers** → import from Excel (download the template on the Teachers page)
+5. **Teachers** → import from Excel (download the template on the Teachers page)
    or add one by one. Then go back to **Departments** and choose each HOD.
-7. **Students** → import from Excel (template on the Students page). Each account
+6. **Students** → import from Excel (template on the Students page). Each account
    gets a temporary password shown once — print it or share it privately.
    Students must set their own password on first login.
-8. **Offerings & results** → *Create offerings for a whole batch* (choose batch +
+7. **Offerings & results** → *Create offerings for a whole batch* (choose batch +
    term). Every course for that batch's semester is created and all students are
    enrolled. Then assign a teacher to each (here, or the HOD can do it).
 

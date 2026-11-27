@@ -4,7 +4,8 @@
 {% block content %}
 <section class="hero">
     <div>
-        <h1>Welcome, {{ teacher.user.name }}</h1>
+        <div class="hero-greeting" data-greeting>Welcome back</div>
+        <h1>{{ teacher.user.name }}</h1>
         <p>{{ teacher.designation }}{% if teacher.department %} · {{ teacher.department.name }}{% endif %}</p>
         <div class="hero-meta">
             {% if term %}<span class="hero-pill">{{ icon("clock") }} {{ term.name }}</span>{% endif %}
