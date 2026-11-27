@@ -2,7 +2,7 @@
 
 Structure
 ---------
-Department ─┬─ Program ── Batch (section) ── Student
+Department ─┬─ Batch (section) ── Student
             ├─ Teacher (one teacher may be the department's HOD)
             └─ Course
 
@@ -60,8 +60,6 @@ class User(UserMixin, db.Model):
     last_login_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=True, default=utcnow)
 
-    email_verified = db.Column(db.Boolean, nullable=False, default=False,
-                               server_default=db.false())
     must_change_password = db.Column(db.Boolean, nullable=False, default=False,
                                      server_default=db.false())
     password_changed_at = db.Column(db.DateTime, nullable=True)
@@ -155,50 +153,31 @@ class Department(db.Model):
     )
 
     hod = db.relationship("Teacher", foreign_keys=[hod_id], post_update=True)
-    programs = db.relationship("Program", back_populates="department",
-                               order_by="Program.code")
+    batches = db.relationship("Batch", back_populates="department",
+                              order_by="Batch.name")
 
     def __str__(self):
         return self.name
 
 
-class Program(db.Model):
-    __tablename__ = "programs"
-
-    id = db.Column(db.Integer, primary_key=True)
-    code = db.Column(db.String(20), nullable=False, unique=True)
-    name = db.Column(db.String(100), nullable=False)
-    department_id = db.Column(db.Integer, db.ForeignKey("departments.id"),
-                              nullable=False, index=True)
-    duration_years = db.Column(db.Integer, nullable=False, default=4)
-    total_semesters = db.Column(db.Integer, nullable=False, default=8)
-
-    department = db.relationship("Department", back_populates="programs")
-    batches = db.relationship("Batch", back_populates="program",
-                              order_by="Batch.name")
-
-
 class Batch(db.Model):
-    """A cohort + section, e.g. "B.Tech CSE 2023-27 A"."""
+    """A cohort + section of one department, e.g. "CSE 2025-29 A"."""
     __tablename__ = "batches"
 
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False, unique=True)
-    program_id = db.Column(db.Integer, db.ForeignKey("programs.id"),
-                           nullable=False, index=True)
+    department_id = db.Column(db.Integer, db.ForeignKey("departments.id"),
+                              nullable=False, index=True)
+    total_semesters = db.Column(db.Integer, nullable=False, default=8)
     admission_year = db.Column(db.Integer, nullable=False)
     section = db.Column(db.String(10), nullable=False, default="A")
     current_semester = db.Column(db.Integer, nullable=False, default=1)
     is_active = db.Column(db.Boolean, nullable=False, default=True,
                           server_default=db.true())
 
-    program = db.relationship("Program", back_populates="batches")
+    department = db.relationship("Department", back_populates="batches")
     students = db.relationship("Student", back_populates="batch",
                                order_by="Student.roll_no")
-
-    @property
-    def department(self):
-        return self.program.department if self.program else None
 
 
 class AcademicTerm(db.Model):

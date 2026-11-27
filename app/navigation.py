@@ -55,7 +55,6 @@ def nav_for(user):
             ("Academics", [
                 _item("Courses", "admin.courses", "book"),
                 _item("Departments", "admin.departments", "building"),
-                _item("Programs", "admin.programs", "cap"),
                 _item("Batches", "admin.batches", "layers"),
                 _item("Terms", "admin.terms", "clock"),
                 _item("Grading scheme", "admin.grading_scheme", "sliders"),

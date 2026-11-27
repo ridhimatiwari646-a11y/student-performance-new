@@ -5,7 +5,7 @@ from flask import g
 from app.cli import build_demo_data
 from app.extensions import db
 from app.models import (
-    AcademicTerm, Batch, ClassSession, Course, CourseOffering, Department, Enrollment,
+    AcademicTerm, ClassSession, Course, CourseOffering, Department, Enrollment,
     Student, User,
 )
 
@@ -39,6 +39,7 @@ def check(client, url, status=200):
 
 def test_demo_data_is_realistic(demo):
     assert Student.query.count() == 54
+    assert User.query.filter_by(email="sagar@demo.test").one().name == "Sagar"
     published = CourseOffering.query.filter_by(marks_status="published").count()
     assert published > 20
     assert Enrollment.query.filter(Enrollment.final_percent.isnot(None)).count() > 400
@@ -109,7 +110,7 @@ def test_hod_pages(demo):
 
 def test_admin_pages(demo):
     c = as_user(demo, "admin@demo.test")
-    pages = ["/admin/dashboard", "/admin/departments", "/admin/programs", "/admin/batches",
+    pages = ["/admin/dashboard", "/admin/departments", "/admin/batches",
              "/admin/terms", "/admin/courses", "/admin/offerings",
              "/admin/offerings?status=published", "/admin/students",
              "/admin/students?q=CSE25&status=active", "/admin/teachers", "/admin/grading",

@@ -1,14 +1,15 @@
 """Everyone: own account, password, two-factor auth, notifications."""
 from flask import (
-    abort, current_app, flash, redirect, render_template, request, session, url_for,
+    Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for,
 )
 from flask_login import current_user, login_required
 
 from ..extensions import db
 from ..models import Announcement, Notification
 from ..security import password_error_message
-from ..services import audit, totp
-from . import bp
+from ..services import accounts, activity
+
+bp = Blueprint("account", __name__)
 
 SETUP_KEY = "totp_setup_secret"
 
@@ -38,7 +39,7 @@ def change_password():
             else:
                 current_user.set_password(new)
                 current_user.must_change_password = False
-                audit.record("account.password_changed", current_user._get_current_object())
+                activity.record("account.password_changed", current_user._get_current_object())
                 db.session.commit()
                 flash("Password changed.", "success")
                 return redirect(url_for("main.dashboard"))
@@ -52,14 +53,14 @@ def two_factor():
     if request.method == "POST":
         action = request.form.get("action")
         if action == "start":
-            session[SETUP_KEY] = totp.generate_secret()
+            session[SETUP_KEY] = accounts.generate_totp_secret()
         elif action == "confirm":
             secret = session.get(SETUP_KEY)
-            if secret and totp.verify(secret, request.form.get("code")):
+            if secret and accounts.verify_totp(secret, request.form.get("code")):
                 user.totp_secret = secret
                 user.totp_enabled = True
                 session.pop(SETUP_KEY, None)
-                audit.record("account.2fa_enabled", user)
+                activity.record("account.2fa_enabled", user)
                 db.session.commit()
                 flash("Two-factor authentication is on.", "success")
                 return redirect(url_for("account.two_factor"))
@@ -73,15 +74,15 @@ def two_factor():
             else:
                 user.totp_enabled = False
                 user.totp_secret = None
-                audit.record("account.2fa_disabled", user)
+                activity.record("account.2fa_disabled", user)
                 db.session.commit()
                 flash("Two-factor authentication is off.", "success")
                 return redirect(url_for("account.two_factor"))
     secret = session.get(SETUP_KEY)
     return render_template(
         "account/two_factor.html", secret=secret,
-        pretty_secret=totp.format_secret(secret) if secret else None,
-        uri=totp.provisioning_uri(secret, user.email,
+        pretty_secret=accounts.format_totp_secret(secret) if secret else None,
+        uri=accounts.totp_uri(secret, user.email,
                                   current_app.config["INSTITUTION_NAME"]) if secret else None)
 
 

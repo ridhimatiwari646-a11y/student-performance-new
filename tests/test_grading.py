@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from app.services import grading
+from app.services import academics as grading
 from app.services.analytics import describe, histogram, percentile_rank, risk_assessment
 
 

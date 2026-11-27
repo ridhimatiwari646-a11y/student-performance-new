@@ -79,15 +79,15 @@ def _enable_sqlite_foreign_keys(dbapi_connection, connection_record):
 
 
 def _register_blueprints(app):
-    from .account import bp as account_bp
-    from .admin import bp as admin_bp
-    from .analytics import bp as analytics_bp
-    from .api import bp as api_bp
-    from .auth import bp as auth_bp
-    from .hod import bp as hod_bp
-    from .main import bp as main_bp
-    from .student import bp as student_bp
-    from .teacher import bp as teacher_bp
+    from .routes.account import bp as account_bp
+    from .routes.admin import bp as admin_bp
+    from .routes.analytics import bp as analytics_bp
+    from .routes.api import bp as api_bp
+    from .routes.auth import bp as auth_bp
+    from .routes.hod import bp as hod_bp
+    from .routes.main import bp as main_bp
+    from .routes.student import bp as student_bp
+    from .routes.teacher import bp as teacher_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)

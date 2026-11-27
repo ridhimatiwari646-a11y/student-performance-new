@@ -14,10 +14,10 @@ from .extensions import db
 from .models import (
     AcademicTerm, Admin, Announcement, AssessmentComponent, AttendanceRecord, Batch,
     ClassSession, ComponentMark, Course, CourseFeedback, CourseOffering, Department,
-    Enrollment, GradeBoundary, Program, ReevaluationRequest, Student, Teacher, User,
+    Enrollment, GradeBoundary, ReevaluationRequest, Student, Teacher, User,
 )
 from .security import hash_password, password_error_message
-from .services import grading, results
+from .services import academics
 
 
 def register_cli(app):
@@ -42,7 +42,7 @@ def register_cli(app):
         problem = password_error_message(password, email, name)
         if problem:
             raise click.ClickException(problem)
-        user = User(name=name.strip(), email=email, role="admin", email_verified=True)
+        user = User(name=name.strip(), email=email, role="admin")
         user.set_password(password)
         user.admin = Admin(employee_id=employee_id.strip(), department=department.strip(),
                            designation="Administrator")
@@ -55,7 +55,7 @@ def register_cli(app):
     @click.option("--keep", default=14, show_default=True, help="Backups to keep.")
     def backup_command(keep):
         """Create a database backup (schedule this daily)."""
-        from .services.backup import BackupError, create_backup
+        from .services.activity import BackupError, create_backup
         try:
             path = create_backup(keep=keep)
         except BackupError as exc:
@@ -91,7 +91,7 @@ def register_cli(app):
 
 def _ensure_grading_scheme():
     if GradeBoundary.query.count() == 0:
-        for b in grading.DEFAULT_SCHEME:
+        for b in academics.DEFAULT_SCHEME:
             db.session.add(GradeBoundary(grade=b.grade, min_percent=b.min_percent,
                                          grade_point=b.grade_point, is_pass=b.is_pass))
 
@@ -150,14 +150,13 @@ def build_demo_data(password, seed=42):
     now = datetime.utcnow()
 
     def user(name, email, role):
-        u = User(name=name, email=email, role=role, email_verified=True,
+        u = User(name=name, email=email, role=role,
                  password_hash=pw_hash, password_changed_at=now)
         db.session.add(u)
         return u
 
     _ensure_grading_scheme()
     db.session.flush()
-    scheme = grading.load_scheme()
 
     admin = user("Exam Cell Admin", "admin@demo.test", "admin")
     admin.admin = Admin(employee_id="ADM-001", department="Examination Cell",
@@ -192,14 +191,6 @@ def build_demo_data(password, seed=42):
     cse.hod_id = teachers["CSE"][0].id
     ece.hod_id = teachers["ECE"][0].id
 
-    programs = {
-        "CSE": Program(code="BTCSE", name="B.Tech Computer Science & Engineering",
-                       department=cse, duration_years=4, total_semesters=8),
-        "ECE": Program(code="BTECE", name="B.Tech Electronics & Communication",
-                       department=ece, duration_years=4, total_semesters=8),
-    }
-    db.session.add_all(programs.values())
-
     terms = [
         AcademicTerm(name="2025-26 Odd", academic_year="2025-26", term_type="odd",
                      start_date=date(2025, 7, 21), end_date=date(2025, 12, 5)),
@@ -228,9 +219,10 @@ def build_demo_data(password, seed=42):
     used_names = set()
     first_student = True
     for code, section, size in batch_specs:
-        program = programs[code]
-        b = Batch(name=f"{program.code} 2025-29 {section}", program=program,
-                  admission_year=2025, section=section, current_semester=3)
+        dept = cse if code == "CSE" else ece
+        b = Batch(name=f"{code} 2025-29 {section}", department=dept,
+                  admission_year=2025, section=section, current_semester=3,
+                  total_semesters=8)
         db.session.add(b)
         batches.append((code, b))
         for _ in range(size):
@@ -242,15 +234,20 @@ def build_demo_data(password, seed=42):
                     used_names.add(name)
                     break
             email = "student@demo.test" if first_student else f"{roll.lower()}@demo.test"
+            if code == "CSE" and section == "A" and roll_counter[code] == 2:
+                name, email = "Sagar", "sagar@demo.test"
             first_student = False
             u = user(name, email, "student")
-            u.student = Student(roll_no=roll, batch=b, department=program.department,
+            u.student = Student(roll_no=roll, batch=b, department=dept,
                                 semester=3, admission_year=2025,
                                 phone=f"98{rng.randint(10000000, 99999999)}",
-                                guardian_name=f"{rng.choice(FIRST)} {name.split()[1]}")
+                                guardian_name=f"{rng.choice(FIRST)} {name.split()[1] if len(name.split()) > 1 else rng.choice(LAST)}")
             ability = min(max(rng.gauss(66, 13), 25), 97)
             regularity = min(max(rng.gauss(84, 9), 45), 100)
             students.append((u.student, b, ability, regularity))
+    for i, (s_, b_, _, _) in enumerate(students):
+        if s_.user.email == "sagar@demo.test":
+            students[i] = (s_, b_, 86.0, 95.0)
     # Make a few clear at-risk profiles for the analytics demo.
     for index in (3, 24, 45):
         s, b, _, _ = students[index]
@@ -310,15 +307,15 @@ def build_demo_data(password, seed=42):
                                                 status=mark))
         db.session.flush()
         if status_needs_results(status):
-            results.mark_offering_status(o, "submitted")
+            academics.mark_offering_status(o, "submitted")
             if status in ("approved", "published"):
-                results.mark_offering_status(o, "approved", user=admin)
+                academics.mark_offering_status(o, "approved", user=admin)
             if status == "published":
-                results.mark_offering_status(o, "published", user=admin)
+                academics.mark_offering_status(o, "published", user=admin)
                 o.published_at = datetime.combine(term.end_date, datetime.min.time()) \
                     if term.end_date < date.today() else datetime.utcnow()
         elif status == "submitted":
-            results.mark_offering_status(o, "submitted")
+            academics.mark_offering_status(o, "submitted")
         return o
 
     def status_needs_results(status):
@@ -378,4 +375,4 @@ def build_demo_data(password, seed=42):
             f"  {len(students)} students, {sum(len(t) for t in teachers.values())} teachers, "
             f"{len(courses)} courses, {CourseOffering.query.count()} course offerings\n"
             "  Accounts: admin@demo.test (admin), hod.cse@demo.test (HOD), "
-            "teacher@demo.test (teacher), student@demo.test (student)")
+            "teacher@demo.test (teacher), student@demo.test and sagar@demo.test (students)")

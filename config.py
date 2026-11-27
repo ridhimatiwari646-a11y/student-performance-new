@@ -81,7 +81,6 @@ class Config:
     INSTITUTION_NAME = os.environ.get("INSTITUTION_NAME", "Student Performance Analytics")
     APP_BASE_URL = os.environ.get("APP_BASE_URL", "")  # used in email links
     ALLOW_SELF_REGISTRATION = _bool("ALLOW_SELF_REGISTRATION", True)
-    REQUIRE_EMAIL_VERIFICATION = _bool("REQUIRE_EMAIL_VERIFICATION", False)
     REQUIRE_2FA_FOR_ADMINS = _bool("REQUIRE_2FA_FOR_ADMINS", False)
     ATTENDANCE_THRESHOLD = int(os.environ.get("ATTENDANCE_THRESHOLD", "75"))
     REEVALUATION_WINDOW_DAYS = int(os.environ.get("REEVALUATION_WINDOW_DAYS", "15"))

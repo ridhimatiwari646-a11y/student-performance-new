@@ -3,23 +3,23 @@ import os
 from datetime import datetime
 
 from flask import (
-    abort, current_app, flash, redirect, render_template, request, send_file, url_for,
+    Blueprint, abort, flash, redirect, render_template, request, send_file, url_for,
 )
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 
-from ..decorators import role_required
+from ..security import role_required
 from ..extensions import db
 from ..models import (
     AUDIENCES, COURSE_TYPES, AcademicTerm, Announcement, AuditLog, Batch,
     ComponentMark, Course, CourseOffering, Department, Enrollment, GradeBoundary,
-    Program, ReevaluationRequest, Student, Teacher, User,
+    ReevaluationRequest, Student, Teacher, User,
 )
-from ..services import accounts, audit, results, spreadsheets
-from ..services import backup as backup_svc
-from ..services.notify import notify
+from ..services import academics, accounts, activity, documents
+from ..services.activity import notify
 from ..utils import is_valid_email, parse_date, parse_decimal, parse_int
-from . import bp
+
+bp = Blueprint("admin", __name__)
 
 PER_PAGE = 25
 
@@ -66,7 +66,7 @@ def dashboard():
 
 
 # ---------------------------------------------------------------------------
-# Departments, programs, batches, terms
+# Departments, batches, terms
 # ---------------------------------------------------------------------------
 
 @bp.route("/departments", methods=["GET", "POST"])
@@ -83,7 +83,7 @@ def departments():
         else:
             d = Department(code=code, name=name)
             db.session.add(d)
-            audit.record("department.created", d, code=code, name=name)
+            activity.record("department.created", d, code=code, name=name)
             db.session.commit()
             flash("Department created.", "success")
         return redirect(url_for("admin.departments"))
@@ -105,11 +105,11 @@ def update_department(department_id):
         in_use = (Student.query.filter_by(department_id=d.id).count()
                   + Teacher.query.filter_by(department_id=d.id).count()
                   + Course.query.filter_by(department_id=d.id).count()
-                  + Program.query.filter_by(department_id=d.id).count())
+                  + Batch.query.filter_by(department_id=d.id).count())
         if in_use:
             flash("Department is in use and cannot be deleted.", "error")
         else:
-            audit.record("department.deleted", d, code=d.code)
+            activity.record("department.deleted", d, code=d.code)
             db.session.delete(d)
             db.session.commit()
             flash("Department deleted.", "success")
@@ -124,7 +124,7 @@ def update_department(department_id):
     old_hod = d.hod_id
     d.hod_id = hod_id or None
     try:
-        audit.record("department.updated", d, name=d.name, code=d.code,
+        activity.record("department.updated", d, name=d.name, code=d.code,
                      hod_old=old_hod, hod_new=d.hod_id)
         db.session.commit()
         if d.hod_id and d.hod_id != old_hod:
@@ -138,69 +138,34 @@ def update_department(department_id):
     return redirect(url_for("admin.departments"))
 
 
-@bp.route("/programs", methods=["GET", "POST"])
-@role_required("admin")
-def programs():
-    if request.method == "POST":
-        if request.form.get("delete_id"):
-            p = _get(Program, request.form.get("delete_id", type=int))
-            if p.batches:
-                flash("Program has batches and cannot be deleted.", "error")
-            else:
-                audit.record("program.deleted", p, code=p.code)
-                db.session.delete(p)
-                db.session.commit()
-                flash("Program deleted.", "success")
-            return redirect(url_for("admin.programs"))
-        code = request.form.get("code", "").strip().upper()[:20]
-        name = request.form.get("name", "").strip()[:100]
-        department = db.session.get(Department, request.form.get("department_id", type=int))
-        years = parse_int(request.form.get("duration_years"), 1, 6)
-        semesters = parse_int(request.form.get("total_semesters"), 1, 12)
-        if not (code and name and department and years and semesters):
-            flash("Complete all program fields.", "error")
-        elif Program.query.filter_by(code=code).first():
-            flash("Program code already exists.", "error")
-        else:
-            p = Program(code=code, name=name, department=department,
-                        duration_years=years, total_semesters=semesters)
-            db.session.add(p)
-            audit.record("program.created", p, code=code)
-            db.session.commit()
-            flash("Program created.", "success")
-        return redirect(url_for("admin.programs"))
-    return render_template("admin/programs.html",
-                           programs=Program.query.order_by(Program.code).all(),
-                           departments=Department.query.order_by(Department.name).all())
-
-
 @bp.route("/batches", methods=["GET", "POST"])
 @role_required("admin")
 def batches():
     if request.method == "POST":
-        program = db.session.get(Program, request.form.get("program_id", type=int))
+        department = db.session.get(Department, request.form.get("department_id", type=int))
         year = parse_int(request.form.get("admission_year"), 1990, 2100)
         section = request.form.get("section", "A").strip().upper()[:10] or "A"
         semester = parse_int(request.form.get("current_semester"), 1, 12) or 1
-        if not program or not year:
-            flash("Choose a program and admission year.", "error")
+        total = parse_int(request.form.get("total_semesters"), 1, 12) or 8
+        if not department or not year:
+            flash("Choose a department and admission year.", "error")
             return redirect(url_for("admin.batches"))
         name = request.form.get("name", "").strip()[:100] or \
-            f"{program.code} {year}-{str(year + program.duration_years)[-2:]} {section}"
+            f"{department.code} {year}-{str(year + (total + 1) // 2)[-2:]} {section}"
         if Batch.query.filter_by(name=name).first():
             flash("A batch with that name already exists.", "error")
         else:
-            b = Batch(name=name, program=program, admission_year=year, section=section,
-                      current_semester=semester)
+            b = Batch(name=name, department=department, admission_year=year, section=section,
+                      current_semester=semester, total_semesters=total)
             db.session.add(b)
-            audit.record("batch.created", b, name=name)
+            activity.record("batch.created", b, name=name)
             db.session.commit()
             flash(f"Batch {name} created.", "success")
         return redirect(url_for("admin.batches"))
     return render_template("admin/batches.html",
                            batches=Batch.query.order_by(Batch.is_active.desc(),
                                                         Batch.name).all(),
-                           programs=Program.query.order_by(Program.code).all(),
+                           departments=Department.query.order_by(Department.name).all(),
                            this_year=datetime.utcnow().year)
 
 
@@ -208,10 +173,10 @@ def batches():
 @role_required("admin")
 def promote_batch(batch_id):
     b = _get(Batch, batch_id)
-    limit = b.program.total_semesters
+    limit = b.total_semesters
     if b.current_semester >= limit:
         b.is_active = False
-        audit.record("batch.graduated", b)
+        activity.record("batch.graduated", b)
         flash(f"{b.name} has completed all semesters and was marked inactive.", "success")
     else:
         b.current_semester += 1
@@ -220,7 +185,7 @@ def promote_batch(batch_id):
             if s.semester < b.current_semester:
                 s.semester = b.current_semester
                 moved += 1
-        audit.record("batch.promoted", b, semester=b.current_semester, students=moved)
+        activity.record("batch.promoted", b, semester=b.current_semester, students=moved)
         notify([s.user for s in b.students],
                f"You have been promoted to semester {b.current_semester}.")
         flash(f"{b.name} promoted to semester {b.current_semester} ({moved} students).",
@@ -234,7 +199,7 @@ def promote_batch(batch_id):
 def toggle_batch(batch_id):
     b = _get(Batch, batch_id)
     b.is_active = not b.is_active
-    audit.record("batch.toggled", b, active=b.is_active)
+    activity.record("batch.toggled", b, active=b.is_active)
     db.session.commit()
     return redirect(url_for("admin.batches"))
 
@@ -258,7 +223,7 @@ def terms():
             t = AcademicTerm(name=name, academic_year=year, term_type=term_type,
                              start_date=start, end_date=end)
             db.session.add(t)
-            audit.record("term.created", t, name=name)
+            activity.record("term.created", t, name=name)
             db.session.commit()
             flash("Term created.", "success")
         return redirect(url_for("admin.terms"))
@@ -273,7 +238,7 @@ def set_current_term(term_id):
     t = _get(AcademicTerm, term_id)
     AcademicTerm.query.update({AcademicTerm.is_current: False})
     t.is_current = True
-    audit.record("term.set_current", t)
+    activity.record("term.set_current", t)
     db.session.commit()
     flash(f"{t.name} is now the current term.", "success")
     return redirect(url_for("admin.terms"))
@@ -286,7 +251,7 @@ def delete_term(term_id):
     if CourseOffering.query.filter_by(term_id=t.id).count():
         flash("Term has course offerings and cannot be deleted.", "error")
     else:
-        audit.record("term.deleted", t, name=t.name)
+        activity.record("term.deleted", t, name=t.name)
         db.session.delete(t)
         db.session.commit()
         flash("Term deleted.", "success")
@@ -327,7 +292,7 @@ def courses():
             flash(error, "error")
         else:
             db.session.add(course)
-            audit.record("course.created", course, code=course.course_code)
+            activity.record("course.created", course, code=course.course_code)
             db.session.commit()
             flash("Course added.", "success")
         return redirect(url_for("admin.courses"))
@@ -357,7 +322,7 @@ def edit_course(course_id):
             if has_marks:
                 flash("This course has recorded marks and cannot be deleted.", "error")
                 return redirect(url_for("admin.edit_course", course_id=course.id))
-            audit.record("course.deleted", course, code=course.course_code)
+            activity.record("course.deleted", course, code=course.course_code)
             db.session.delete(course)
             db.session.commit()
             flash("Course deleted.", "success")
@@ -367,7 +332,7 @@ def edit_course(course_id):
             db.session.rollback()
             flash(error, "error")
         else:
-            audit.record("course.updated", course, code=course.course_code)
+            activity.record("course.updated", course, code=course.course_code)
             db.session.commit()
             flash("Course updated.", "success")
         return redirect(url_for("admin.edit_course", course_id=course.id))
@@ -431,7 +396,7 @@ def create_offering():
     db.session.add(o)
     db.session.flush()
     added = _enroll_batch(o)
-    audit.record("offering.created", o, course=course.course_code, term=term.name,
+    activity.record("offering.created", o, course=course.course_code, term=term.name,
                  batch=batch.name if batch else None, enrolled=added)
     if teacher:
         notify([teacher.user], f"You have been assigned to teach {o.label}",
@@ -463,7 +428,7 @@ def bulk_offerings():
         db.session.flush()
         enrolled += _enroll_batch(o)
         created += 1
-    audit.record("offering.bulk_created", batch, term=term.name, created=created)
+    activity.record("offering.bulk_created", batch, term=term.name, created=created)
     db.session.commit()
     if not course_list:
         flash(f"No courses are set for {dept.name if dept else 'this department'} "
@@ -485,7 +450,7 @@ def manage_offering(offering_id):
             teacher = db.session.get(Teacher, request.form.get("teacher_id", type=int)) \
                 if request.form.get("teacher_id") else None
             o.teacher = teacher
-            audit.record("offering.teacher_assigned", o,
+            activity.record("offering.teacher_assigned", o,
                          teacher=teacher.user.name if teacher else None)
             if teacher:
                 notify([teacher.user], f"You have been assigned to teach {o.label}",
@@ -493,7 +458,7 @@ def manage_offering(offering_id):
             flash("Teacher updated.", "success")
         elif action == "enroll_batch":
             added = _enroll_batch(o)
-            audit.record("offering.batch_enrolled", o, added=added)
+            activity.record("offering.batch_enrolled", o, added=added)
             flash(f"{added} students enrolled.", "success")
         elif action == "enroll":
             roll = request.form.get("roll_no", "").strip()
@@ -504,7 +469,7 @@ def manage_offering(offering_id):
                 flash("Student is already enrolled.", "error")
             else:
                 db.session.add(Enrollment(offering=o, student=s))
-                audit.record("offering.student_enrolled", o, roll_no=s.roll_no)
+                activity.record("offering.student_enrolled", o, roll_no=s.roll_no)
                 flash(f"{s.user.name} enrolled.", "success")
         elif action == "unenroll":
             e = db.session.get(Enrollment, request.form.get("enrollment_id", type=int))
@@ -512,7 +477,7 @@ def manage_offering(offering_id):
                 if o.is_locked:
                     flash("Results are locked; reopen the offering first.", "error")
                 else:
-                    audit.record("offering.student_removed", o, roll_no=e.student.roll_no)
+                    activity.record("offering.student_removed", o, roll_no=e.student.roll_no)
                     db.session.delete(e)
                     flash("Student removed from the course.", "success")
         elif action == "publish":
@@ -525,13 +490,13 @@ def manage_offering(offering_id):
             if o.marks_status != "submitted":
                 flash("Only submitted marks can be approved.", "error")
             else:
-                results.mark_offering_status(o, "approved", user=current_user)
-                audit.record("marks.approved", o)
+                academics.mark_offering_status(o, "approved", user=current_user)
+                activity.record("marks.approved", o)
                 flash("Marks approved.", "success")
         elif action == "reopen":
             note = request.form.get("note", "").strip()[:500] or "Reopened by exam cell"
-            results.mark_offering_status(o, "draft", note=note)
-            audit.record("marks.reopened", o, note=note)
+            academics.mark_offering_status(o, "draft", note=note)
+            activity.record("marks.reopened", o, note=note)
             if o.teacher:
                 notify([o.teacher.user], f"Marks reopened for {o.label}: {note}",
                        url_for("teacher.offering", offering_id=o.id))
@@ -544,7 +509,7 @@ def manage_offering(offering_id):
                 flash("Marks exist for this offering; it cannot be deleted.", "error")
             else:
                 term_id = o.term_id
-                audit.record("offering.deleted", o, label=o.label)
+                activity.record("offering.deleted", o, label=o.label)
                 db.session.delete(o)
                 db.session.commit()
                 flash("Offering deleted.", "success")
@@ -559,8 +524,8 @@ def manage_offering(offering_id):
 
 
 def _publish(offering):
-    results.mark_offering_status(offering, "published", user=current_user)
-    audit.record("results.published", offering, students=len(offering.enrollments))
+    academics.mark_offering_status(offering, "published", user=current_user)
+    activity.record("academics.published", offering, students=len(offering.enrollments))
     for e in offering.enrollments:
         notify([e.student.user],
                f"Results published: {offering.course.course_code} — grade {e.grade}",
@@ -578,7 +543,7 @@ def publish_approved():
     for o in items:
         _publish(o)
     db.session.commit()
-    flash(f"Published {len(items)} course results.", "success")
+    flash(f"Published {len(items)} course academics.", "success")
     return _back("admin.offerings")
 
 
@@ -637,7 +602,7 @@ def students():
         if errors:
             flash("Could not create student: " + "; ".join(errors) + ".", "error")
             return redirect(url_for("admin.students"))
-        audit.record("student.created", user, roll_no=user.student.roll_no)
+        activity.record("student.created", user, roll_no=user.student.roll_no)
         db.session.commit()
         if temp:
             return render_template("admin/credentials.html", created=[
@@ -665,7 +630,7 @@ def teachers():
         if errors:
             flash("Could not create teacher: " + "; ".join(errors) + ".", "error")
             return redirect(url_for("admin.teachers"))
-        audit.record("teacher.created", user, employee_id=user.teacher.employee_id)
+        activity.record("teacher.created", user, employee_id=user.teacher.employee_id)
         db.session.commit()
         if temp:
             return render_template("admin/credentials.html", created=[
@@ -695,7 +660,7 @@ def import_template(role):
         "teacher": [["Dr. Ravi Kumar", "ravi@college.edu", "EMP101", "CSE",
                      "Associate Professor", "9876543210"]],
     }[role]
-    return spreadsheets.xlsx_response(f"{role}-import-template.xlsx",
+    return documents.xlsx_response(f"{role}-import-template.xlsx",
                                       [(f"{role.title()}s", IMPORT_COLUMNS[role], example)])
 
 
@@ -710,8 +675,8 @@ def import_users(role):
         flash("Choose a file to import.", "error")
         return redirect(back)
     try:
-        table = spreadsheets.read_table(upload)
-    except spreadsheets.SpreadsheetError as exc:
+        table = documents.read_table(upload)
+    except documents.SpreadsheetError as exc:
         flash(str(exc), "error")
         return redirect(back)
 
@@ -752,7 +717,7 @@ def import_users(role):
             flash(f"...and {len(errors) - 15} more problems.", "error")
         flash("Import cancelled — nothing was created. Fix the file and try again.", "error")
         return redirect(back)
-    audit.record(f"{role}.imported", entity_type="User", count=len(created),
+    activity.record(f"{role}.imported", entity_type="User", count=len(created),
                  filename=upload.filename)
     db.session.commit()
     return render_template("admin/credentials.html", created=created, back=back)
@@ -771,7 +736,7 @@ def edit_user(user_id):
                 flash("You cannot deactivate your own account.", "error")
             else:
                 user.is_active = not user.is_active
-                audit.record("user.toggled", user, active=user.is_active)
+                activity.record("user.toggled", user, active=user.is_active)
                 db.session.commit()
                 flash(f"Account {'activated' if user.is_active else 'deactivated'}.",
                       "success")
@@ -779,7 +744,7 @@ def edit_user(user_id):
         if action == "unlock":
             user.locked_until = None
             user.failed_login_attempts = 0
-            audit.record("user.unlocked", user)
+            activity.record("user.unlocked", user)
             db.session.commit()
             flash("Account unlocked.", "success")
             return redirect(url_for("admin.edit_user", user_id=user.id))
@@ -788,7 +753,7 @@ def edit_user(user_id):
             user.set_password(temp)
             user.must_change_password = True
             user.locked_until = None
-            audit.record("user.password_reset_by_admin", user)
+            activity.record("user.password_reset_by_admin", user)
             db.session.commit()
             ident = (user.student.roll_no if user.student else
                      user.teacher.employee_id if user.teacher else "")
@@ -802,7 +767,7 @@ def edit_user(user_id):
             role = user.role
             if user.teacher:
                 Department.query.filter_by(hod_id=user.teacher.id).update({"hod_id": None})
-            audit.record("user.deleted", user, email=user.email, role=role)
+            activity.record("user.deleted", user, email=user.email, role=role)
             db.session.delete(user)
             db.session.commit()
             flash("Account deleted permanently.", "success")
@@ -846,7 +811,7 @@ def edit_user(user_id):
             t.department_id = dept_id or None
             t.designation = request.form.get("designation", "").strip()[:60] or t.designation
             t.phone = request.form.get("phone", "").strip()[:20] or None
-        audit.record("user.updated", user)
+        activity.record("user.updated", user)
         db.session.commit()
         flash("Account updated.", "success")
         return redirect(url_for("admin.edit_user", user_id=user.id))
@@ -857,8 +822,8 @@ def edit_user(user_id):
         batches=Batch.query.order_by(Batch.name).all(),
         history=(AuditLog.query.filter_by(entity_type="User", entity_id=user.id)
                  .order_by(AuditLog.created_at.desc()).limit(20).all()),
-        backlogs=results.backlogs(user.student) if user.student else [],
-        cgpa=results.cgpa(user.student) if user.student else None)
+        backlogs=academics.backlogs(user.student) if user.student else [],
+        cgpa=academics.cgpa(user.student) if user.student else None)
 
 
 # ---------------------------------------------------------------------------
@@ -892,7 +857,7 @@ def grading_scheme():
             for grade, minimum, points, passing in rows:
                 db.session.add(GradeBoundary(grade=grade, min_percent=minimum,
                                              grade_point=points, is_pass=passing))
-            audit.record("grading.updated", entity_type="GradeBoundary", old=old,
+            activity.record("academics.updated", entity_type="GradeBoundary", old=old,
                          new=[(g, str(m), str(p), ok) for g, m, p, ok in rows])
             db.session.commit()
             flash("Grading scheme saved. It applies to results approved from now on; "
@@ -924,7 +889,7 @@ def announcements():
     if request.method == "POST":
         if request.form.get("delete_id"):
             a = _get(Announcement, request.form.get("delete_id", type=int))
-            audit.record("announcement.deleted", a, title=a.title)
+            activity.record("announcement.deleted", a, title=a.title)
             db.session.delete(a)
             db.session.commit()
             flash("Announcement deleted.", "success")
@@ -952,7 +917,7 @@ def announcements():
                               (u.student and u.student.department_id == department.id) or
                               (u.teacher and u.teacher.department_id == department.id)]
             notify(recipients, f"Announcement: {title}", url_for("account.announcements"))
-            audit.record("announcement.created", a, audience=audience,
+            activity.record("announcement.created", a, audience=audience,
                          recipients=len(recipients))
             db.session.commit()
             flash(f"Announcement sent to {len(recipients)} users.", "success")
@@ -989,17 +954,17 @@ def export_all():
     enrollments = (Enrollment.query.join(CourseOffering)
                    .filter(CourseOffering.marks_status.in_(("approved", "published")))
                    .all())
-    audit.record("data.exported", entity_type="Export")
+    activity.record("data.exported", entity_type="Export")
     db.session.commit()
-    return spreadsheets.xlsx_response(
+    return documents.xlsx_response(
         f"spa-export-{datetime.utcnow():%Y%m%d}.xlsx",
         [
             ("Students", ["Roll No", "Name", "Email", "Department", "Batch", "Semester",
                           "Phone", "Active", "CGPA", "Backlogs"],
              [[s.roll_no, s.user.name, s.user.email,
                s.department.name if s.department else "", s.batch.name if s.batch else "",
-               s.semester, s.phone, s.user.is_active, results.cgpa(s),
-               len(results.backlogs(s))] for s in students]),
+               s.semester, s.phone, s.user.is_active, academics.cgpa(s),
+               len(academics.backlogs(s))] for s in students]),
             ("Teachers", ["Employee ID", "Name", "Email", "Department", "Designation",
                           "Active"],
              [[t.employee_id, t.user.name, t.user.email,
@@ -1023,22 +988,22 @@ def export_all():
 def backup():
     if request.method == "POST":
         try:
-            path = backup_svc.create_backup()
-            audit.record("data.backup_created", entity_type="Database",
+            path = activity.create_backup()
+            activity.record("data.backup_created", entity_type="Database",
                          file=os.path.basename(path))
             db.session.commit()
             flash(f"Backup created: {os.path.basename(path)}", "success")
-        except backup_svc.BackupError as exc:
+        except activity.BackupError as exc:
             flash(f"Backup failed: {exc}", "error")
         return redirect(url_for("admin.backup"))
     name = request.args.get("download")
     if name:
-        items = {b["name"] for b in backup_svc.list_backups()}
+        items = {b["name"] for b in activity.list_backups()}
         if name not in items:
             abort(404)
-        audit.record("data.backup_downloaded", entity_type="Database", file=name)
+        activity.record("data.backup_downloaded", entity_type="Database", file=name)
         db.session.commit()
-        return send_file(os.path.join(backup_svc.backup_dir(), name), as_attachment=True,
+        return send_file(os.path.join(activity.backup_dir(), name), as_attachment=True,
                          download_name=name)
-    return render_template("admin/backup.html", backups=backup_svc.list_backups(),
+    return render_template("admin/backup.html", backups=activity.list_backups(),
                            backend=db.engine.url.get_backend_name())

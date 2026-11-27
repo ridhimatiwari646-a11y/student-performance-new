@@ -1,11 +1,11 @@
 from datetime import date, datetime
 
-from flask import abort, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from ..decorators import (
-    can_edit_marks, can_review_offering, can_view_offering, get_offering_or_404,
-    is_hod_of, role_required,
+from ..security import (
+    can_edit_marks, can_review_offering, get_offering_or_404,
+    role_required,
 )
 from ..extensions import db
 from ..models import (
@@ -13,11 +13,11 @@ from ..models import (
     AttendanceRecord, ClassSession, ComponentMark, CourseOffering, Enrollment,
     ReevaluationRequest,
 )
-from ..services import analytics, audit, grading, results, spreadsheets
-from ..services import attendance as attendance_svc
-from ..services.notify import notify, notify_once
+from ..services import academics, activity, analytics, documents
+from ..services.activity import notify, notify_once
 from ..utils import parse_date, parse_decimal
-from . import bp
+
+bp = Blueprint("teacher", __name__)
 
 STANDARD_COMPONENTS = [
     ("Mid-term exam", "internal", 30, 20),
@@ -54,10 +54,10 @@ def dashboard():
 
     cards = []
     for o in current_offerings:
-        filled, expected = results.completeness(o)
+        filled, expected = academics.completeness(o)
         cards.append({"offering": o, "students": len(o.enrollments),
                       "sessions": len(o.sessions),
-                      "attendance": attendance_svc.offering_attendance_percent(o),
+                      "attendance": academics.offering_attendance_percent(o),
                       "filled": filled, "expected": expected})
 
     pending_reevals = _reevaluation_query(teacher).filter(
@@ -76,11 +76,11 @@ def dashboard():
 def offering(offering_id):
     offering = get_offering_or_404(offering_id)
     rows = analytics.offering_rows(offering)
-    filled, expected = results.completeness(offering)
+    filled, expected = academics.completeness(offering)
     return render_template(
         "teacher/offering.html", offering=offering, rows=rows,
         filled=filled, expected=expected,
-        weightage_total=float(results.weightage_total(offering)),
+        weightage_total=float(academics.weightage_total(offering)),
         can_edit=can_edit_marks(current_user, offering),
         can_review=can_review_offering(current_user, offering),
         is_owner=bool(current_user.teacher and offering.teacher_id == current_user.teacher.id),
@@ -114,7 +114,7 @@ def add_component(offering_id):
             flash(error, "error")
         else:
             db.session.add(component)
-            audit.record("component.created", component, offering_id=offering.id,
+            activity.record("component.created", component, offering_id=offering.id,
                          name=component.name, weightage=component.weightage)
             db.session.commit()
             flash("Assessment component added.", "success")
@@ -133,7 +133,7 @@ def standard_components(offering_id):
                 db.session.add(AssessmentComponent(offering=offering, name=name, kind=kind,
                                                    max_marks=max_marks, weightage=weight,
                                                    position=position))
-            audit.record("component.standard_template", offering)
+            activity.record("component.standard_template", offering)
             db.session.commit()
             flash("Standard components added. Adjust them if needed.", "success")
     return redirect(url_for("teacher.offering", offering_id=offering.id))
@@ -149,7 +149,7 @@ def update_component(offering_id, component_id):
         abort(404)
     if _editable(offering):
         if request.form.get("delete"):
-            audit.record("component.deleted", component, name=component.name)
+            activity.record("component.deleted", component, name=component.name)
             db.session.delete(component)
             db.session.commit()
             flash("Component deleted.", "success")
@@ -160,7 +160,7 @@ def update_component(offering_id, component_id):
                 db.session.rollback()
                 flash(error, "error")
             else:
-                audit.record("component.updated", component, before=before,
+                activity.record("component.updated", component, before=before,
                              after=(component.name, str(component.max_marks),
                                     str(component.weightage)))
                 db.session.commit()
@@ -204,7 +204,7 @@ def marks(offering_id):
     if request.method == "POST":
         if not _editable(offering):
             return redirect(url_for("teacher.marks", offering_id=offering.id))
-        matrix = results.marks_matrix(offering)
+        matrix = academics.marks_matrix(offering)
         errors, changes = [], []
         for e in enrollments:
             for c in components:
@@ -226,19 +226,19 @@ def marks(offering_id):
                 flash(f"...and {len(errors) - 8} more errors. Nothing was saved.", "error")
         else:
             if changes:
-                audit.record("marks.saved", offering, changes=changes[:200],
+                activity.record("marks.saved", offering, changes=changes[:200],
                              count=len(changes))
             db.session.commit()
             flash(f"Saved ({len(changes)} change{'s' if len(changes) != 1 else ''}).",
                   "success")
         return redirect(url_for("teacher.marks", offering_id=offering.id))
 
-    matrix = results.marks_matrix(offering)
-    live = results.provisional_results(offering)
+    matrix = academics.marks_matrix(offering)
+    live = academics.provisional_results(offering)
     return render_template("teacher/marks.html", offering=offering, components=components,
                            enrollments=enrollments, matrix=matrix, live=live,
                            can_edit=can_edit_marks(current_user, offering),
-                           weightage_total=float(results.weightage_total(offering)))
+                           weightage_total=float(academics.weightage_total(offering)))
 
 
 @bp.route("/offerings/<int:offering_id>/marks/template.xlsx")
@@ -246,7 +246,7 @@ def marks(offering_id):
 def marks_template(offering_id):
     offering = get_offering_or_404(offering_id)
     components = list(offering.components)
-    matrix = results.marks_matrix(offering)
+    matrix = academics.marks_matrix(offering)
     headers = ["roll_no", "name"] + [f"{c.name} (/{c.max_marks})" for c in components]
     rows = []
     for e in sorted(offering.enrollments, key=lambda e: e.student.roll_no):
@@ -258,7 +258,7 @@ def marks_template(offering_id):
         rows.append(row)
     instructions = [["Fill marks in the component columns. Type AB for absent."],
                     ["Do not change roll_no or column headers."]]
-    return spreadsheets.xlsx_response(
+    return documents.xlsx_response(
         f"marks-{offering.course.course_code}-{offering.id}.xlsx",
         [("Marks", headers, rows), ("Instructions", ["How to use"], instructions)])
 
@@ -274,19 +274,19 @@ def marks_upload(offering_id):
         flash("Choose a file to upload.", "error")
         return redirect(url_for("teacher.marks", offering_id=offering.id))
     try:
-        table = spreadsheets.read_table(upload)
-    except spreadsheets.SpreadsheetError as exc:
+        table = documents.read_table(upload)
+    except documents.SpreadsheetError as exc:
         flash(str(exc), "error")
         return redirect(url_for("teacher.marks", offering_id=offering.id))
 
     components = list(offering.components)
     column_for = {}
     for c in components:
-        key = spreadsheets.normalise_header(f"{c.name} (/{c.max_marks})")
-        alt = spreadsheets.normalise_header(c.name)
+        key = documents.normalise_header(f"{c.name} (/{c.max_marks})")
+        alt = documents.normalise_header(c.name)
         column_for[c.id] = (key, alt)
     by_roll = {e.student.roll_no.lower(): e for e in offering.enrollments}
-    matrix = results.marks_matrix(offering)
+    matrix = academics.marks_matrix(offering)
     errors, changes = [], []
     for record in table:
         roll = str(record.get("roll_no", "")).strip().lower()
@@ -320,7 +320,7 @@ def marks_upload(offering_id):
             flash(message, "error")
         flash("Upload rejected — fix the errors and try again. Nothing was saved.", "error")
     else:
-        audit.record("marks.uploaded", offering, filename=upload.filename,
+        activity.record("marks.uploaded", offering, filename=upload.filename,
                      count=len(changes), changes=changes[:200])
         db.session.commit()
         flash(f"Upload complete: {len(changes)} marks updated.", "success")
@@ -333,8 +333,8 @@ def submit_marks(offering_id):
     offering = get_offering_or_404(offering_id)
     if not _editable(offering):
         return redirect(url_for("teacher.offering", offering_id=offering.id))
-    total = results.weightage_total(offering)
-    filled, expected = results.completeness(offering)
+    total = academics.weightage_total(offering)
+    filled, expected = academics.completeness(offering)
     if not offering.components:
         flash("Add assessment components before submitting.", "error")
     elif total != 100:
@@ -345,8 +345,8 @@ def submit_marks(offering_id):
         flash(f"Marks are incomplete ({filled} of {expected} entries). Fill every cell "
               "or mark the student absent.", "error")
     else:
-        results.mark_offering_status(offering, "submitted")
-        audit.record("marks.submitted", offering)
+        academics.mark_offering_status(offering, "submitted")
+        activity.record("marks.submitted", offering)
         dept = offering.department
         if dept and dept.hod:
             notify([dept.hod.user], f"Marks submitted for approval: {offering.label}",
@@ -383,19 +383,19 @@ def attendance(offering_id):
         db.session.flush()
         for e in offering.enrollments:
             db.session.add(AttendanceRecord(session=session, enrollment=e, status="present"))
-        audit.record("attendance.session_created", session, offering_id=offering.id,
+        activity.record("attendance.session_created", session, offering_id=offering.id,
                      held_on=held_on)
         db.session.commit()
         return redirect(url_for("teacher.mark_attendance", offering_id=offering.id,
                                 session_id=session.id))
 
-    summary = attendance_svc.offering_summary(offering)
+    summary = academics.offering_summary(offering)
     threshold = current_app.config["ATTENDANCE_THRESHOLD"]
     students = sorted(offering.enrollments, key=lambda e: e.student.roll_no)
     sessions = sorted(offering.sessions, key=lambda s: (s.held_on, s.period), reverse=True)
     return render_template("teacher/attendance.html", offering=offering, summary=summary,
                            students=students, sessions=sessions, threshold=threshold,
-                           session_percent=attendance_svc.session_percent,
+                           session_percent=academics.session_percent,
                            today=date.today().isoformat())
 
 
@@ -412,7 +412,7 @@ def mark_attendance(offering_id, session_id):
 
     if request.method == "POST":
         if request.form.get("delete"):
-            audit.record("attendance.session_deleted", session, held_on=session.held_on)
+            activity.record("attendance.session_deleted", session, held_on=session.held_on)
             db.session.delete(session)
             db.session.commit()
             flash("Class session deleted.", "success")
@@ -432,11 +432,11 @@ def mark_attendance(offering_id, session_id):
                 record.status = status
                 changed += 1
         session.topic = request.form.get("topic", "").strip()[:200] or session.topic
-        audit.record("attendance.marked", session, changed=changed)
+        activity.record("attendance.marked", session, changed=changed)
         db.session.flush()
 
         threshold = current_app.config["ATTENDANCE_THRESHOLD"]
-        summary = attendance_svc.offering_summary(offering)
+        summary = academics.offering_summary(offering)
         for e in students:
             s = summary.get(e.id)
             if s and s["sessions"] >= 5 and s["percent"] is not None \
@@ -472,7 +472,7 @@ def announce(offering_id):
         notify([e.student.user for e in offering.enrollments],
                f"{offering.course.course_code}: {title}",
                None)
-        audit.record("announcement.created", a, offering_id=offering.id)
+        activity.record("announcement.created", a, offering_id=offering.id)
         db.session.commit()
         flash("Announcement posted to the class.", "success")
     return redirect(url_for("teacher.offering", offering_id=offering.id))
@@ -519,7 +519,7 @@ def respond_reevaluation(request_id):
     else:
         req.status, req.response = status, response
         req.resolved_by_id, req.resolved_at = current_user.id, datetime.utcnow()
-        audit.record("reevaluation.resolved", req, status=status)
+        activity.record("reevaluation.resolved", req, status=status)
         notify([req.enrollment.student.user],
                f"Re-evaluation for {offering.course.course_code}: {status}",
                url_for("student.course", enrollment_id=req.enrollment_id))

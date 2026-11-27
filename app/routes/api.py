@@ -5,15 +5,15 @@ responses follow the same permission rules as the web pages.
 """
 from functools import wraps
 
-from flask import jsonify
+from flask import Blueprint, jsonify
 from flask_login import current_user
 
-from ..decorators import can_view_department, can_view_offering
+from ..security import can_view_department, can_view_offering
 from ..extensions import csrf, db
 from ..models import CourseOffering, Department
-from ..services import analytics, results
-from ..services import attendance as attendance_svc
-from . import bp
+from ..services import academics, analytics
+
+bp = Blueprint("api", __name__)
 
 csrf.exempt(bp)  # read-only GET endpoints
 
@@ -47,7 +47,7 @@ def me():
         data["student"] = {"roll_no": s.roll_no, "semester": s.semester,
                            "batch": s.batch.name if s.batch else None,
                            "department": s.department.name if s.department else None,
-                           "cgpa": results.cgpa(s), "backlogs": len(results.backlogs(s))}
+                           "cgpa": academics.cgpa(s), "backlogs": len(academics.backlogs(s))}
     return jsonify(data)
 
 
@@ -56,8 +56,8 @@ def me():
 def my_results():
     if not current_user.student:
         return jsonify(error="students only"), 403
-    terms = results.term_results(current_user.student)
-    return jsonify(cgpa=results.cgpa(current_user.student), terms=[
+    terms = academics.term_results(current_user.student)
+    return jsonify(cgpa=academics.cgpa(current_user.student), terms=[
         {"term": t.name, "sgpa": b["sgpa"], "credits": b["credits"], "courses": [
             {"code": e.offering.course.course_code, "name": e.offering.course.course_name,
              "credits": e.offering.course.credits, "percent": _num(e.final_percent),
@@ -72,8 +72,8 @@ def my_attendance():
     if not current_user.student:
         return jsonify(error="students only"), 403
     return jsonify(courses=[
-        {"code": e.offering.course.course_code, **attendance_svc.enrollment_summary(e)}
-        for e in results.current_enrollments(current_user.student)])
+        {"code": e.offering.course.course_code, **academics.enrollment_summary(e)}
+        for e in academics.current_enrollments(current_user.student)])
 
 
 @bp.route("/offerings/<int:offering_id>/stats")

@@ -3,7 +3,7 @@ import pytest
 from app import create_app
 from app.models import User
 from app.security import password_error_message
-from app.services import totp
+from app.services import accounts
 from config import ProductionConfig
 from .conftest import PASSWORD, login
 
@@ -77,9 +77,9 @@ def test_rate_limit_on_login(monkeypatch):
 
 
 def test_totp_roundtrip():
-    secret = totp.generate_secret()
-    assert totp.verify(secret, totp.now_code(secret))
-    assert not totp.verify(secret, "000000") or totp.now_code(secret) == "000000"
+    secret = accounts.generate_totp_secret()
+    assert accounts.verify_totp(secret, accounts.totp_now(secret))
+    assert not accounts.verify_totp(secret, "000000") or accounts.totp_now(secret) == "000000"
     # RFC 6238 test vector (SHA1, T=59s): 94287082 -> last 6 digits 287082
     rfc_secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
-    assert totp.now_code(rfc_secret, at=59) == "287082"
+    assert accounts.totp_now(rfc_secret, at=59) == "287082"

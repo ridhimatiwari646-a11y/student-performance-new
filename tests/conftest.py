@@ -6,9 +6,9 @@ from app import create_app
 from app.extensions import db as _db
 from app.models import (
     AcademicTerm, Admin, AssessmentComponent, Batch, Course, CourseOffering,
-    Department, Enrollment, GradeBoundary, Program, Student, Teacher, User,
+    Department, Enrollment, GradeBoundary, Student, Teacher, User,
 )
-from app.services import grading
+from app.services import academics as grading
 
 PASSWORD = "Testpass123"
 
@@ -47,11 +47,9 @@ def dept(app):
 
 @pytest.fixture
 def batch(app, dept):
-    p = Program(code="BT", name="B.Tech", department=dept, duration_years=4,
-                total_semesters=8)
-    b = Batch(name="BT 2025 A", program=p, admission_year=2025, section="A",
-              current_semester=1)
-    _db.session.add_all([p, b])
+    b = Batch(name="BT 2025 A", department=dept, admission_year=2025, section="A",
+              current_semester=1, total_semesters=8)
+    _db.session.add(b)
     _db.session.commit()
     return b
 
@@ -67,7 +65,7 @@ def term(app):
 
 
 def make_user(role, email, name="Test User", department=None, batch=None, **profile):
-    user = User(name=name, email=email, role=role, email_verified=True)
+    user = User(name=name, email=email, role=role)
     user.set_password(PASSWORD)
     if role == "student":
         user.student = Student(roll_no=profile.get("roll_no", "R001"), semester=1,

@@ -16,7 +16,6 @@
     <section class="card">
         <h2>Activity</h2>
         <p class="small">Last login: {{ current_user.last_login_at|dt }}</p>
-        <p class="small">Email verified: {{ 'Yes' if current_user.email_verified else 'No' }}</p>
         <div class="form-actions"><a class="btn btn-secondary" href="{{ url_for('account.notifications') }}">Notifications</a></div>
     </section>
 </div>

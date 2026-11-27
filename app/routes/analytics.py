@@ -3,17 +3,18 @@
 Students see only their own data plus anonymous class aggregates. Teachers see
 their own courses, HODs their department, admins everything.
 """
-from flask import abort, redirect, render_template, request, url_for
+from flask import Blueprint, abort, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from ..decorators import (
-    can_view_offering, get_department_or_404, get_offering_or_404, is_hod_of,
+from ..security import (
+    get_department_or_404, get_offering_or_404, is_hod_of,
     role_required,
 )
 from ..extensions import db
-from ..models import AcademicTerm, CourseOffering, Department, Student
-from ..services import analytics, spreadsheets
-from . import bp
+from ..models import AcademicTerm, Department, Student
+from ..services import analytics, documents
+
+bp = Blueprint("analytics", __name__)
 
 
 @bp.route("/")
@@ -109,7 +110,7 @@ def offering_export(offering_id):
     summary = [["Students", s["count"]], ["Mean %", s["mean"]], ["Median %", s["median"]],
                ["Highest %", s["max"]], ["Lowest %", s["min"]], ["Std deviation", s["stdev"]],
                ["Pass rate %", s["pass_rate"]], ["Attendance %", data["attendance_avg"]]]
-    return spreadsheets.xlsx_response(
+    return documents.xlsx_response(
         f"analytics-{offering.course.course_code}-{offering.id}.xlsx",
         [("Students", headers, rows), ("Summary", ["Metric", "Value"], summary),
          ("Grades", ["Grade", "Students"], [[g["label"], g["value"]] for g in data["grades"]]),
@@ -137,7 +138,7 @@ def department_export(department_id):
     department = get_department_or_404(department_id)
     _, term = _term_from_args()
     data = analytics.department_analytics(department, term)
-    return spreadsheets.xlsx_response(
+    return documents.xlsx_response(
         f"department-{department.code}.xlsx",
         [("Subject difficulty", ["Course", "Name", "Failure rate %", "Average %", "Students"],
           [[d["label"], d["name"], d["fail_rate"], d["average"], d["count"]]
@@ -165,7 +166,7 @@ def institution():
 def institution_export():
     _, term = _term_from_args()
     data = analytics.institution_analytics(term)
-    return spreadsheets.xlsx_response(
+    return documents.xlsx_response(
         "institution-analytics.xlsx",
         [("Departments", ["Code", "Department", "Pass rate %", "Average CGPA", "Students",
                           "Backlogs"],

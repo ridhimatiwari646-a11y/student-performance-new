@@ -11,10 +11,9 @@ from flask import current_app
 from ..extensions import db
 from ..models import (
     AcademicTerm, AttendanceRecord, Batch, ClassSession, Course, CourseOffering,
-    Department, Enrollment, Program, Student, Teacher, User,
+    Department, Enrollment, Student, Teacher, User,
 )
-from . import attendance as attendance_svc
-from . import grading, results
+from . import academics
 
 
 # ---------------------------------------------------------------------------
@@ -102,16 +101,16 @@ def _internal_percent(enrollment, components, matrix):
         return None
     parts = [(cells[c.id].marks, c.max_marks, c.weightage, cells[c.id].is_absent)
              for c in marked]
-    return float(grading.weighted_percent(parts))
+    return float(academics.weighted_percent(parts))
 
 
 def offering_rows(offering, scheme=None):
     """One row per enrolled student with marks, result, attendance and risk."""
-    scheme = scheme or grading.load_scheme()
+    scheme = scheme or academics.load_scheme()
     components = list(offering.components)
-    matrix = results.marks_matrix(offering)
-    live = results.provisional_results(offering, scheme)
-    att = attendance_svc.offering_summary(offering)
+    matrix = academics.marks_matrix(offering)
+    live = academics.provisional_results(offering, scheme)
+    att = academics.offering_summary(offering)
     threshold = current_app.config.get("ATTENDANCE_THRESHOLD", 75)
     rows = []
     for e in offering.enrollments:
@@ -137,7 +136,7 @@ def offering_rows(offering, scheme=None):
 
 
 def offering_analytics(offering):
-    scheme = grading.load_scheme()
+    scheme = academics.load_scheme()
     rows = offering_rows(offering, scheme)
     percents = [r["percent"] for r in rows]
     pass_mark = float(min((b.min_percent for b in scheme if b.is_pass), default=40))
@@ -196,7 +195,7 @@ def offering_analytics(offering):
                     for r in rows if r["attendance"] is not None],
         "sections": sections,
         "history": history,
-        "attendance_avg": attendance_svc.offering_attendance_percent(offering),
+        "attendance_avg": academics.offering_attendance_percent(offering),
         "feedback": feedback,
         "feedback_avg": round(statistics.mean([f.rating for f in feedback]), 2)
         if feedback else None,
@@ -234,14 +233,14 @@ def cgpa_map(student_ids):
     per_student = defaultdict(list)
     for (sid, _), (_, gp, credits) in latest.items():
         per_student[sid].append((gp, credits))
-    return {sid: grading.gpa(per_student.get(sid, [])) for sid in student_ids
+    return {sid: academics.gpa(per_student.get(sid, [])) for sid in student_ids
             if per_student.get(sid)}
 
 
 def student_analytics(student):
-    terms = results.term_results(student)
+    terms = academics.term_results(student)
     trend = [{"label": t.name, "value": b["sgpa"]} for t, b in terms.items()]
-    cgpa = results.cgpa(student)
+    cgpa = academics.cgpa(student)
 
     # Subject comparison for the latest published term.
     comparison, radar = [], []
@@ -273,14 +272,14 @@ def student_analytics(student):
     # Current term: attendance per course and what-if.
     threshold = current_app.config.get("ATTENDANCE_THRESHOLD", 75)
     current = []
-    scheme = grading.load_scheme()
-    for e in results.current_enrollments(student):
-        summary = attendance_svc.enrollment_summary(e)
+    scheme = academics.load_scheme()
+    for e in academics.current_enrollments(student):
+        summary = academics.enrollment_summary(e)
         targets = []
         for b in sorted(scheme, key=lambda b: b.min_percent, reverse=True):
             if not b.is_pass and b.min_percent == 0:
                 continue
-            need = results.required_for_target(e, b.min_percent)
+            need = academics.required_for_target(e, b.min_percent)
             if need is not None:
                 targets.append({"grade": b.grade, "need": need})
         current.append({"enrollment": e, "attendance": summary, "targets": targets,
@@ -306,9 +305,9 @@ def _department_offerings_query(department):
     return (CourseOffering.query
             .join(Course, CourseOffering.course_id == Course.id)
             .outerjoin(Batch, CourseOffering.batch_id == Batch.id)
-            .outerjoin(Program, Batch.program_id == Program.id)
+
             .filter(db.or_(Course.department_id == department.id,
-                           Program.department_id == department.id)))
+                           Batch.department_id == department.id)))
 
 
 def _result_enrollments(offerings):
@@ -325,7 +324,7 @@ def department_analytics(department, term=None):
     all_offerings = query.all()
     offerings = [o for o in all_offerings if term is None or o.term_id == term.id]
     enrollments = _result_enrollments(offerings)
-    scheme = grading.load_scheme()
+    scheme = academics.load_scheme()
 
     # Subject difficulty: failure rate per course.
     by_course = defaultdict(list)
@@ -351,14 +350,14 @@ def department_analytics(department, term=None):
         key=lambda r: r["label"])
 
     # Batch average CGPA and backlog counts.
-    batches = (Batch.query.join(Program).filter(Program.department_id == department.id)
+    batches = (Batch.query.filter(Batch.department_id == department.id)
                .order_by(Batch.name).all())
     batch_rows = []
     total_backlogs = 0
     for b in batches:
         ids = [s.id for s in b.students]
         cgpas = cgpa_map(ids)
-        backlog_count = sum(len(results.backlogs(s)) for s in b.students)
+        backlog_count = sum(len(academics.backlogs(s)) for s in b.students)
         total_backlogs += backlog_count
         batch_rows.append({"label": b.name, "value": describe(cgpas.values())["mean"] or 0,
                            "students": len(ids), "backlogs": backlog_count,
@@ -401,7 +400,7 @@ def term_trend(offerings):
                      key=lambda kv: (kv[0].start_date is not None, kv[0].start_date, kv[0].id))
     return [{"label": t.name,
              "pass_rate": round(sum(bool(e.passed) for e in es) / len(es) * 100, 1),
-             "avg_gp": grading.gpa((e.grade_point, e.offering.course.credits) for e in es),
+             "avg_gp": academics.gpa((e.grade_point, e.offering.course.credits) for e in es),
              "avg_percent": describe([e.final_percent for e in es])["mean"]}
             for t, es in ordered]
 
@@ -430,7 +429,7 @@ def attendance_heatmap(offerings):
     values = {}
     for (batch_id, month), statuses in buckets.items():
         values[f"{batches.get(batch_id, 'Open')}|{month}"] = \
-            attendance_svc.summarise(statuses)["percent"]
+            academics.summarise(statuses)["percent"]
     return {"rows": [batches.get(b, "Open") for b in rows], "columns": columns,
             "values": values}
 
@@ -450,11 +449,11 @@ def institution_analytics(term=None):
             "id": d.id, "label": d.code, "name": d.name, "pass_rate": pass_rate,
             "avg_cgpa": describe(cgpas.values())["mean"],
             "students": len(student_ids),
-            "backlogs": sum(len(results.backlogs(s)) for s in
+            "backlogs": sum(len(academics.backlogs(s)) for s in
                             Student.query.filter_by(department_id=d.id)),
         })
     all_offerings = [o for o in CourseOffering.query.all()]
-    scheme = grading.load_scheme()
+    scheme = academics.load_scheme()
     enrollments = _result_enrollments(
         [o for o in all_offerings if term is None or o.term_id == term.id])
     return {

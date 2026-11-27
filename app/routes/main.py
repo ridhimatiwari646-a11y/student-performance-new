@@ -1,7 +1,8 @@
-from flask import redirect, url_for
+from flask import Blueprint, redirect, url_for
 from flask_login import current_user, login_required
 
-from . import bp
+bp = Blueprint("main", __name__)
+
 
 DASHBOARDS = {
     "student": "student.dashboard",

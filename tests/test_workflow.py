@@ -10,7 +10,7 @@ from app.models import (
     AuditLog, ClassSession, ComponentMark, CourseOffering, Enrollment, Notification,
     ReevaluationRequest, Student, User,
 )
-from app.services import totp
+from app.services import accounts
 from .conftest import PASSWORD, login, make_user
 
 
@@ -252,7 +252,7 @@ def test_forgot_password_does_not_reveal_accounts(app):
 
 
 def test_two_factor_login(app, student):
-    secret = totp.generate_secret()
+    secret = accounts.generate_totp_secret()
     student.totp_secret, student.totp_enabled = secret, True
     db.session.commit()
     c = app.test_client()
@@ -260,9 +260,9 @@ def test_two_factor_login(app, student):
     assert r.headers["Location"].endswith("/login/2fa")
     g.pop("_login_user", None)
     assert c.get("/student/dashboard").status_code == 302  # not logged in yet
-    r = c.post("/login/2fa", data={"code": "000000" if totp.now_code(secret) != "000000" else "111111"})
+    r = c.post("/login/2fa", data={"code": "000000" if accounts.totp_now(secret) != "000000" else "111111"})
     assert r.status_code == 200
-    r = c.post("/login/2fa", data={"code": totp.now_code(secret)})
+    r = c.post("/login/2fa", data={"code": accounts.totp_now(secret)})
     assert r.headers["Location"].endswith("/student/dashboard")
 
 

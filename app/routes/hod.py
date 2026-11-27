@@ -1,13 +1,14 @@
 """Head of Department: approve marks, assign teachers, department overview."""
-from flask import abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from ..decorators import can_review_offering, get_offering_or_404, hod_required
+from ..security import can_review_offering, get_offering_or_404, hod_required
 from ..extensions import db
 from ..models import AcademicTerm, CourseOffering, Department, Teacher
-from ..services import analytics, audit, results
-from ..services.notify import notify
-from . import bp
+from ..services import academics, activity, analytics
+from ..services.activity import notify
+
+bp = Blueprint("hod", __name__)
 
 
 def _departments():
@@ -36,7 +37,7 @@ def dashboard():
                                    CourseOffering.id).all()
     rows = []
     for o in offerings:
-        filled, expected = results.completeness(o)
+        filled, expected = academics.completeness(o)
         rows.append({"offering": o, "filled": filled, "expected": expected,
                      "students": len(o.enrollments)})
     teachers = (Teacher.query.filter_by(department_id=department.id).all()
@@ -57,8 +58,8 @@ def review(offering_id):
     teacher_user = offering.teacher.user if offering.teacher else None
 
     if decision == "approve" and offering.marks_status == "submitted":
-        results.mark_offering_status(offering, "approved", user=current_user, note=note)
-        audit.record("marks.approved", offering, note=note)
+        academics.mark_offering_status(offering, "approved", user=current_user, note=note)
+        activity.record("marks.approved", offering, note=note)
         if teacher_user:
             notify([teacher_user], f"Marks approved: {offering.label}",
                    url_for("teacher.offering", offering_id=offering.id))
@@ -68,8 +69,8 @@ def review(offering_id):
         if not note:
             flash("Add a note explaining what needs to change.", "error")
             return redirect(request.referrer or url_for("hod.dashboard"))
-        results.mark_offering_status(offering, "draft", note=note)
-        audit.record("marks.returned", offering, note=note)
+        academics.mark_offering_status(offering, "draft", note=note)
+        activity.record("marks.returned", offering, note=note)
         if teacher_user:
             notify([teacher_user], f"Marks returned for correction: {offering.label}",
                    url_for("teacher.offering", offering_id=offering.id))
@@ -88,7 +89,7 @@ def assign_teacher(offering_id):
     teacher = db.session.get(Teacher, teacher_id) if teacher_id else None
     old = offering.teacher.user.name if offering.teacher else None
     offering.teacher = teacher
-    audit.record("offering.teacher_assigned", offering, old=old,
+    activity.record("offering.teacher_assigned", offering, old=old,
                  new=teacher.user.name if teacher else None)
     if teacher:
         notify([teacher.user], f"You have been assigned to teach {offering.label}",

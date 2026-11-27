@@ -1,21 +1,21 @@
 from datetime import datetime, timedelta
 
 from flask import (
-    Response, abort, current_app, flash, redirect, render_template, request, url_for,
+    Blueprint, Response, abort, current_app, flash, redirect, render_template, request, url_for,
 )
 from flask_login import current_user
 
-from ..decorators import role_required
+from ..security import role_required
 from ..extensions import db
 from ..models import (
-    AcademicTerm, Announcement, CourseFeedback, CourseOffering, Enrollment,
+    AcademicTerm, Announcement, CourseFeedback, Enrollment,
     ReevaluationRequest,
 )
-from ..services import attendance as attendance_svc
-from ..services import audit, pdf, results
-from ..services.notify import notify
+from ..services import academics, activity, documents
+from ..services.activity import notify
 from ..utils import parse_date
-from . import bp
+
+bp = Blueprint("student", __name__)
 
 
 def _student():
@@ -33,7 +33,7 @@ def _own_enrollment(enrollment_id):
 
 
 def announcements_for_student(student, limit=5):
-    offering_ids = [e.offering_id for e in results.current_enrollments(student)]
+    offering_ids = [e.offering_id for e in academics.current_enrollments(student)]
     q = Announcement.query.filter(Announcement.audience.in_(("all", "students")))
     conditions = [db.and_(Announcement.offering_id.is_(None),
                           Announcement.department_id.is_(None))]
@@ -50,25 +50,25 @@ def announcements_for_student(student, limit=5):
 @role_required("student")
 def dashboard():
     student = _student()
-    terms = results.term_results(student)
-    current = results.current_enrollments(student)
+    terms = academics.term_results(student)
+    current = academics.current_enrollments(student)
     threshold = current_app.config["ATTENDANCE_THRESHOLD"]
     current_rows = []
     for e in current:
-        summary = attendance_svc.enrollment_summary(e)
+        summary = academics.enrollment_summary(e)
         current_rows.append({"enrollment": e, "attendance": summary,
                              "low": summary["percent"] is not None
                              and summary["percent"] < threshold})
-    overall = attendance_svc.student_overall(student, current)
+    overall = academics.student_overall(student, current)
     last_sgpa = list(terms.values())[-1]["sgpa"] if terms else None
 
     return render_template(
         "student/dashboard.html",
         student=student,
-        cgpa=results.cgpa(student),
+        cgpa=academics.cgpa(student),
         last_sgpa=last_sgpa,
-        backlogs=results.backlogs(student),
-        credits=results.credits_earned(student),
+        backlogs=academics.backlogs(student),
+        credits=academics.credits_earned(student),
         current_rows=current_rows,
         overall_attendance=overall,
         threshold=threshold,
@@ -85,10 +85,10 @@ def results_page():
     return render_template(
         "student/results.html",
         student=student,
-        terms=results.term_results(student),
-        cgpa=results.cgpa(student),
-        backlogs=results.backlogs(student),
-        credits=results.credits_earned(student),
+        terms=academics.term_results(student),
+        cgpa=academics.cgpa(student),
+        backlogs=academics.backlogs(student),
+        credits=academics.credits_earned(student),
     )
 
 
@@ -111,8 +111,8 @@ def course(enrollment_id):
     return render_template(
         "student/course.html",
         enrollment=enrollment, offering=offering,
-        components=results.visible_component_marks(enrollment),
-        attendance=attendance_svc.enrollment_summary(enrollment),
+        components=academics.visible_component_marks(enrollment),
+        attendance=academics.enrollment_summary(enrollment),
         sessions=sessions,
         can_request=can_request and not any(r.status == "pending" for r in requests_),
         requests=requests_, feedback=feedback, window=window,
@@ -127,12 +127,12 @@ def attendance():
     student = _student()
     threshold = current_app.config["ATTENDANCE_THRESHOLD"]
     rows = []
-    for e in results.current_enrollments(student):
-        summary = attendance_svc.enrollment_summary(e)
+    for e in academics.current_enrollments(student):
+        summary = academics.enrollment_summary(e)
         rows.append({"enrollment": e, "summary": summary,
                      "low": summary["percent"] is not None and summary["percent"] < threshold})
     return render_template("student/attendance.html", rows=rows, threshold=threshold,
-                           overall=attendance_svc.student_overall(
+                           overall=academics.student_overall(
                                student, [r["enrollment"] for r in rows]),
                            term=AcademicTerm.current())
 
@@ -141,11 +141,11 @@ def attendance():
 @role_required("student")
 def grade_card(term_id):
     student = _student()
-    terms = results.term_results(student)
+    terms = academics.term_results(student)
     match = next(((t, b) for t, b in terms.items() if t.id == term_id), None)
     if match is None:
         abort(404)
-    data = pdf.grade_card(current_app.config["INSTITUTION_NAME"], student, *match)
+    data = documents.grade_card(current_app.config["INSTITUTION_NAME"], student, *match)
     return Response(data, mimetype="application/pdf", headers={
         "Content-Disposition":
             f'attachment; filename="gradecard-{student.roll_no}-{term_id}.pdf"'})
@@ -155,9 +155,9 @@ def grade_card(term_id):
 @role_required("student")
 def transcript():
     student = _student()
-    data = pdf.transcript(current_app.config["INSTITUTION_NAME"], student,
-                          results.term_results(student), results.cgpa(student),
-                          results.credits_earned(student), len(results.backlogs(student)))
+    data = documents.transcript(current_app.config["INSTITUTION_NAME"], student,
+                          academics.term_results(student), academics.cgpa(student),
+                          academics.credits_earned(student), len(academics.backlogs(student)))
     return Response(data, mimetype="application/pdf", headers={
         "Content-Disposition": f'attachment; filename="transcript-{student.roll_no}.pdf"'})
 
@@ -181,7 +181,7 @@ def request_reevaluation(enrollment_id):
     else:
         req = ReevaluationRequest(enrollment_id=enrollment.id, reason=reason[:2000])
         db.session.add(req)
-        audit.record("reevaluation.requested", req, enrollment_id=enrollment.id)
+        activity.record("reevaluation.requested", req, enrollment_id=enrollment.id)
         recipients = []
         if offering.teacher:
             recipients.append(offering.teacher.user)
@@ -234,7 +234,7 @@ def profile():
                 flash("Enter the date of birth as YYYY-MM-DD.", "error")
                 return redirect(url_for("student.profile"))
             student.date_of_birth = parsed
-        audit.record("student.profile_updated", student)
+        activity.record("student.profile_updated", student)
         db.session.commit()
         flash("Profile updated.", "success")
         return redirect(url_for("student.profile"))
