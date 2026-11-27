@@ -23,6 +23,13 @@ def create_app(config_name=None):
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_object(config_class)
     app.config["ENV_NAME"] = config_name
+
+    if app.config.get("BEHIND_PROXY"):
+        # Hosted behind a reverse proxy (PythonAnywhere, Nginx, IIS...): trust its
+        # X-Forwarded-For / -Proto headers so rate limits, audit IPs and HTTPS
+        # detection see the real visitor instead of the proxy.
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     os.makedirs(app.instance_path, exist_ok=True)
 
     _init_extensions(app)

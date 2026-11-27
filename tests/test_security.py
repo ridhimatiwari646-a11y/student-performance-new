@@ -83,3 +83,19 @@ def test_totp_roundtrip():
     # RFC 6238 test vector (SHA1, T=59s): 94287082 -> last 6 digits 287082
     rfc_secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
     assert accounts.totp_now(rfc_secret, at=59) == "287082"
+
+
+def test_proxy_support_uses_real_visitor_ip(monkeypatch):
+    from flask import request
+    from config import TestingConfig
+
+    monkeypatch.setattr(TestingConfig, "BEHIND_PROXY", True, raising=False)
+    app = create_app("testing")
+
+    @app.route("/_ip")
+    def _ip():
+        return {"ip": request.remote_addr, "scheme": request.scheme}
+
+    data = app.test_client().get("/_ip", headers={"X-Forwarded-For": "203.0.113.7",
+                                                  "X-Forwarded-Proto": "https"}).get_json()
+    assert data == {"ip": "203.0.113.7", "scheme": "https"}

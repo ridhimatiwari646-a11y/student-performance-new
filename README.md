@@ -50,7 +50,8 @@ gave `seed-demo`.
 For a real setup, skip `seed-demo` and run `flask create-admin` instead.
 Then follow [ADMIN_GUIDE.md](ADMIN_GUIDE.md) to set up departments, batches and courses.
 
-To put it on the college server, see **[DEPLOYMENT.md](DEPLOYMENT.md)**.
+To put it online for free, follow **[DEPLOY_PYTHONANYWHERE.md](DEPLOY_PYTHONANYWHERE.md)**.
+To install it on the college's own server, see **[DEPLOYMENT.md](DEPLOYMENT.md)**.
 
 ## Command reference
 
